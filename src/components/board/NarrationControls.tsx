@@ -92,13 +92,13 @@ export function NarrationControls({
    * caller, so both paths say "d y by d x" rather than reading backslashes.
    */
   const speak = useCallback(
-    async (text: string) => {
+    async (text: string, source: string) => {
       if (!text) return;
 
       if (courseId && !hostedUnavailable.current) {
         let url: string | undefined;
         try {
-          const res = await apiClient.narrateBoardSlide(courseId, text);
+          const res = await apiClient.narrateBoardSlide(courseId, text, source);
           if (cancelled.current) return;
           if (res.success && res.data?.url) {
             url = res.data.url;
@@ -161,7 +161,10 @@ export function NarrationControls({
     const slide = slides[activeIndex];
     if (!slide) return;
     track('board.narration_played', { slide: activeIndex });
-    void speak([slide.title, toSpokenText(slide.body)].filter(Boolean).join('. '));
+    void speak(
+      [slide.title, toSpokenText(slide.body)].filter(Boolean).join('. '),
+      [slide.title, slide.body].filter(Boolean).join('\n'),
+    );
   };
 
   const playLabel = isStreaming

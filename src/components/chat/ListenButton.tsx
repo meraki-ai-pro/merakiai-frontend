@@ -107,7 +107,7 @@ export function ListenButton({ content, courseId }: { content: string; courseId?
       let played = false;
       if (hosted) {
         try {
-          const res = await apiClient.narrateBoardSlide(courseId!, chunk);
+          const res = await apiClient.narrateBoardSlide(courseId!, chunk, content.slice(0, 8000));
           if (cancelled.current) return;
           if (res.success && res.data?.url) {
             setState('playing');
