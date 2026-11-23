@@ -13,8 +13,17 @@ const READ_TIMEOUT_MS = 10_000;
 const WRITE_TIMEOUT_MS = 120_000;
 
 async function forward(request: NextRequest, path: string[]): Promise<NextResponse> {
-  const backendPath = path.join('/');
+  // A segment that decodes to "/host" would make `//host/..` and let
+  // new URL() swap the origin (open proxy / SSRF), so refuse anything that is
+  // not a plain path segment, then assert the origin is still the backend's.
+  if (path.some((s) => !s || s === '.' || s === '..' || /[\/\\\u0000]/.test(s))) {
+    return NextResponse.json({ detail: 'Bad request path.' }, { status: 400 });
+  }
+  const backendPath = path.map(encodeURIComponent).join('/');
   const target = new URL(`/${backendPath}`, BACKEND_URL);
+  if (target.origin !== new URL(BACKEND_URL).origin) {
+    return NextResponse.json({ detail: 'Bad request path.' }, { status: 400 });
+  }
   request.nextUrl.searchParams.forEach((value, key) => {
     target.searchParams.set(key, value);
   });
