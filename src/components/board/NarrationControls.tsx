@@ -98,7 +98,7 @@ export function NarrationControls({
       if (courseId && !hostedUnavailable.current) {
         let url: string | undefined;
         try {
-          const res = await apiClient.narrateBoardSlide(courseId, text, source);
+          const res = await apiClient.narrateBoardSlide(courseId, source);
           if (cancelled.current) return;
           if (res.success && res.data?.url) {
             url = res.data.url;
@@ -163,7 +163,7 @@ export function NarrationControls({
     track('board.narration_played', { slide: activeIndex });
     void speak(
       [slide.title, toSpokenText(slide.body)].filter(Boolean).join('. '),
-      [slide.title, slide.body].filter(Boolean).join('\n'),
+      [slide.title, slide.body].filter(Boolean).join('\n\n'),
     );
   };
 

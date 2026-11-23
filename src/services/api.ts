@@ -640,12 +640,13 @@ class ApiClient {
    * voice. Cached server-side by voice + text, so a cohort synthesises each
    * slide once.
    */
-  narrateBoardSlide(courseId: string, text: string, source: string) {
-    return this.request<{ url?: string; cached?: boolean }>('/narration/board', {
+  narrateBoardSlide(courseId: string, source: string, chunk = 0) {
+    return this.request<{ url?: string; cached?: boolean; total?: number }>('/narration/board', {
       method: 'POST',
-      // `source` is the slide's raw markdown; the server checks it against what
-      // the tutor actually said, so only real lesson content can be voiced.
-      body: JSON.stringify({ course_id: courseId, text, source }),
+      // `source` is the raw markdown. The server checks it against what the
+      // tutor actually said and builds the spoken text itself; `chunk` picks
+      // which ~1000-character piece of it to voice.
+      body: JSON.stringify({ course_id: courseId, source, chunk }),
     });
   }
 

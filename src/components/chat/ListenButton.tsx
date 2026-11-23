@@ -102,12 +102,13 @@ export function ListenButton({ content, courseId }: { content: string; courseId?
     let hosted = !!courseId;
     setState('loading');
 
-    for (const chunk of chunks) {
+    for (let chunkIndex = 0; chunkIndex < chunks.length; chunkIndex++) {
+      const chunk = chunks[chunkIndex];
       if (cancelled.current) return;
       let played = false;
       if (hosted) {
         try {
-          const res = await apiClient.narrateBoardSlide(courseId!, chunk, content.slice(0, 8000));
+          const res = await apiClient.narrateBoardSlide(courseId!, content.slice(0, 8000), chunkIndex);
           if (cancelled.current) return;
           if (res.success && res.data?.url) {
             setState('playing');
