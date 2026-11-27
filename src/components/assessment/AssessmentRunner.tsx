@@ -225,6 +225,7 @@ export function AssessmentRunner() {
       <ul className="space-y-3">
         {available.map((a) => {
           const now = Date.now();
+          const tooLate = !a.started_at && a.latest_start_at && new Date(a.latest_start_at).getTime() < now;
           const notOpen = a.opens_at && new Date(a.opens_at).getTime() > now;
           const closed = a.closes_at && new Date(a.closes_at).getTime() < now;
           return (
@@ -235,6 +236,7 @@ export function AssessmentRunner() {
                   {EXAM_KIND_LABELS[a.kind]} · {a.question_count} question{a.question_count === 1 ? '' : 's'}
                   {a.your_time_minutes ? ` · ${formatMinutes(a.your_time_minutes)} min` : ' · untimed'}
                   {a.closes_at ? ` · closes ${formatWhen(a.closes_at)}` : ''}
+                  {a.latest_start_at ? ` · start by ${formatWhen(a.latest_start_at)}` : ''}
                 </p>
               </div>
               {a.completed ? (
@@ -249,11 +251,13 @@ export function AssessmentRunner() {
                 )
               ) : notOpen ? (
                 <span className="text-sm text-slate-500">Opens {formatWhen(a.opens_at)}</span>
+              ) : tooLate ? (
+                <span className="text-sm text-slate-500">Latest start time passed</span>
               ) : closed ? (
                 <span className="text-sm text-slate-500">Closed</span>
               ) : (
                 <button type="button" onClick={() => setIntro(a)} data-testid={`start-assessment-${a.kind}`} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">
-                  Start
+                  {a.started_at ? 'Resume' : 'Start'}
                 </button>
               )}
             </li>
@@ -281,6 +285,7 @@ function StartScreen({
     <div className="space-y-5">
       <dl className="grid gap-3 sm:grid-cols-3">
         <Fact label="Questions" value={String(exam.question_count)} />
+        {exam.latest_start_at && <Fact label="Latest start" value={formatWhen(exam.latest_start_at)} />}
         <Fact label="Time allowed" value={exam.your_time_minutes ? `${formatMinutes(exam.your_time_minutes)} minutes` : 'Untimed'} />
         <Fact label="Attempts" value="One" />
       </dl>
@@ -746,6 +751,11 @@ function ResultView({ result, courseId, onBack }: { result: MyResult; courseId: 
         <p className="text-4xl font-semibold">{result.percent}%</p>
         <p className="mt-1 text-slate-600 dark:text-slate-300">{result.score} out of {result.total} marks</p>
       </div>
+      {result.integrity_status && <div className="rounded-lg border p-4 text-sm">
+        <p>Integrity status: {result.integrity_status === 'confirmed' ? 'Confirmed breach' : result.integrity_status === 'clear' ? 'Clear' : 'Concern'}</p>
+        <p>Original marks: {result.raw_score}. Marks deducted: {result.deduction ?? 0}.</p>
+        <p className="whitespace-pre-wrap">{result.integrity_feedback}</p>
+      </div>}
       <ol className="space-y-3">
         {result.items?.map((item, i) => {
           const full = item.score >= item.points;

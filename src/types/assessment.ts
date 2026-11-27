@@ -54,6 +54,8 @@ export interface AvailableAssessment {
   time_limit_minutes?: number | null;
   /** The limit with this student's extra-time accommodation applied. */
   your_time_minutes?: number | null;
+  latest_start_at?: string | null;
+  started_at?: string | null;
   opens_at?: string | null;
   closes_at?: string | null;
   completed: boolean;
@@ -109,7 +111,14 @@ export type SubmitAssessmentResponse =
   | { status: 'submitted'; answered: number; released: false }
   | { status: 'ok'; score: number; total: number; percent: number; answered: number };
 
-export interface MyResult {
+export interface IntegrityDecision {
+  raw_score?: number | null;
+  deduction?: number | null;
+  integrity_status?: 'clear' | 'concern' | 'confirmed' | null;
+  integrity_feedback?: string | null;
+}
+
+export interface MyResult extends IntegrityDecision {
   released: boolean;
   title?: string;
   score?: number;
@@ -132,7 +141,7 @@ export interface ExamResults {
   total_points: number;
   responses: number;
   pending_review: number;
-  students: {
+  students: (IntegrityDecision & {
     student_id: string;
     name: string | null;
     email: string | null;
@@ -141,7 +150,7 @@ export interface ExamResults {
     pending_review: number;
     /** Integrity events during the sitting, by kind (e.g. { left_window: 2 }). */
     integrity?: Partial<Record<'left_window' | 'exited_fullscreen' | 'paste' | 'copy', number>>;
-  }[];
+  })[];
 }
 
 export interface MarkingItem {

@@ -80,6 +80,7 @@ export function AssessmentsTab({ courseId }: { courseId: string }) {
             </h2>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
               Set tests, mid-sems and final exams. Type questions or import a PDF/Word paper.
+              Each student’s timer starts when they begin. Latest start is closing time minus their duration, including extra-time accommodations.
             </p>
           </div>
           <button type="button" onClick={() => setCreating((v) => !v)} data-testid="new-assessment" className={primary}>
@@ -218,6 +219,15 @@ function ExamRow({ courseId, exam, expanded, onToggle, onChanged }: { courseId: 
     onChanged();
   };
 
+  const reuse = async () => {
+    setBusy(true);
+    const res = await apiClient.reuseAssessment(exam.id);
+    setBusy(false);
+    if (!res.success) return void toast.error(res.error?.message ?? 'Could not reuse exam');
+    toast.success('Draft copy created. Set its dates and student group before publishing.');
+    onChanged();
+  };
+
   const status = exam.results_released ? 'Results released' : exam.is_published ? 'Live' : 'Draft';
 
   return (
@@ -235,6 +245,7 @@ function ExamRow({ courseId, exam, expanded, onToggle, onChanged }: { courseId: 
           </p>
         </button>
         <div className="flex items-center gap-2">
+          <button type="button" className={quiet} disabled={busy} onClick={() => void reuse()}>Reuse exam</button>
           <span className={cn('text-xs font-medium', exam.is_published ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500')}>{status}</span>
           {!exam.is_published && (
             <button type="button" onClick={() => void publish()} disabled={busy} data-testid={`publish-${exam.id}`} className="flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-30">
@@ -736,7 +747,9 @@ function MarkingPanel({ exam, onReleased }: { exam: Assessment; onReleased: () =
                   <td>{s.score} / {results.total_points}</td>
                   <td>{s.percent}%</td>
                   <td className="text-xs">{s.pending_review ? `${s.pending_review} to mark` : 'Marked'}</td>
-                  <td className="text-xs">{integrityText(s.integrity)}</td>
+                  <td className="text-xs">{integrityText(s.integrity)}
+                    <IntegrityReviewForm examId={exam.id} student={s} released={results.results_released} onSaved={load} />
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -845,4 +858,41 @@ function integrityText(counts?: Partial<Record<keyof typeof INTEGRITY_LABELS, nu
     .filter((k) => counts?.[k])
     .map((k) => `${INTEGRITY_LABELS[k]} ×${counts![k]}`);
   return parts.length ? <span className="text-amber-700 dark:text-amber-300">{parts.join(', ')}</span> : <span className="text-slate-400">—</span>;
+}
+
+function IntegrityReviewForm({ examId, student, released, onSaved }: {
+  examId: string; student: ExamResults['students'][number]; released: boolean; onSaved: () => Promise<void>;
+}) {
+  const [status, setStatus] = useState<'clear' | 'concern' | 'confirmed'>(student.integrity_status ?? 'clear');
+  const [deduction, setDeduction] = useState(String(student.deduction ?? 0));
+  const [feedback, setFeedback] = useState(student.integrity_feedback ?? '');
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    const res = await apiClient.reviewExamIntegrity(examId, student.student_id, {
+      integrity_status: status, deduction: Number(deduction), feedback,
+    });
+    setBusy(false);
+    if (!res.success) return void toast.error(res.error?.message ?? 'Could not save integrity review');
+    toast.success('Integrity review saved');
+    await onSaved();
+  };
+  return <details className="mt-2">
+    <summary className="cursor-pointer">{student.integrity_status ?? 'Review integrity'} · {student.deduction ?? 0} marks deducted</summary>
+    <fieldset disabled={released || busy} className="space-y-2 p-2">
+      <label className="block">Integrity status
+        <select aria-label="Integrity status" value={status} className={input} onChange={e => { const value = e.target.value as typeof status; setStatus(value); if (value !== 'confirmed') setDeduction('0'); }}>
+          <option value="clear">Clear</option><option value="concern">Concern</option><option value="confirmed">Confirmed breach</option>
+        </select>
+      </label>
+      <label className="block">Marks to deduct
+        <input type="number" min="0" max={student.raw_score ?? student.score} step="0.5" disabled={status !== 'confirmed'} value={deduction} onChange={e => setDeduction(e.target.value)} className={input} />
+      </label>
+      <label className="block">Feedback for student
+        <textarea maxLength={2000} value={feedback} onChange={e => setFeedback(e.target.value)} className={input} />
+      </label>
+      <button type="button" className={quiet} disabled={!feedback.trim()} onClick={() => void save()}>Save integrity review</button>
+    </fieldset>
+    {released && <p>{student.integrity_feedback}</p>}
+  </details>;
 }

@@ -1052,6 +1052,16 @@ class ApiClient {
     });
   }
 
+  reuseAssessment(assessmentId: string) {
+    return this.request<{ assessment: Assessment }>(`/assessments/${assessmentId}/reuse`, { method: 'POST' });
+  }
+
+  reviewExamIntegrity(assessmentId: string, studentId: string, decision: { integrity_status: 'clear' | 'concern' | 'confirmed'; deduction: number; feedback: string }) {
+    return this.request(`/assessments/${assessmentId}/students/${studentId}/integrity-review`, {
+      method: 'PATCH', body: JSON.stringify(decision),
+    });
+  }
+
   getMyResult(assessmentId: string) {
     return this.request<MyResult>(`/assessments/${assessmentId}/my-result`);
   }
