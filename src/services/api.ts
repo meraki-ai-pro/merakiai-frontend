@@ -487,6 +487,15 @@ class ApiClient {
     );
   }
 
+  uploadVideoCaptions(courseId: string, documentId: string, file: File) {
+    const form = new FormData();
+    form.append('file', file);
+    return this.request<{ document_id: string; status: string }>(
+      `/lecturer/courses/${courseId}/knowledge/${documentId}/captions`,
+      { method: 'POST', body: form }
+    );
+  }
+
   /** A lecture video cited as a source, opened at `seconds`. */
   watchVideoSource(courseId: string, documentId: string, seconds: number) {
     return this.request<{ url: string }>(

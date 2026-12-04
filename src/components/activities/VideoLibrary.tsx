@@ -133,6 +133,11 @@ function LectureCard({
           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
             {activeUrl ? 'Playing inside Meraki' : 'Lecture video'}
           </p>
+          {embedUrl && activeUrl && (
+            <a className="text-xs text-blue-700 underline dark:text-cyan-300" href={activeUrl} target="_blank" rel="noopener noreferrer">
+              Watch on YouTube
+            </a>
+          )}
         </div>
         <button
           type="button"

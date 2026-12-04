@@ -10,10 +10,11 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Eye, EyeOff, FlaskConical, Link2, RefreshCw, Trash2, Upload } from 'lucide-react';
+import { Captions, Eye, EyeOff, FlaskConical, Link2, RefreshCw, Trash2, Upload } from 'lucide-react';
 import { apiClient } from '@/services/api';
 import { supabase } from '@/lib/supabase';
 import { DIFFICULTY_VALUES, MODE_LABELS, QUESTION_FORMATS } from '@/lib/constants';
+import { youtubeEmbedUrl } from '@/lib/video';
 import type {
   DifficultyValue,
   KnowledgeFile,
@@ -62,6 +63,7 @@ export function KnowledgeTab({ courseId }: { courseId: string }) {
   const [videoLink, setVideoLink] = useState('');
   const [uploading, setUploading] = useState(false);
   const [retryingId, setRetryingId] = useState<string | null>(null);
+  const [uploadingCaptions, setUploadingCaptions] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const servesReview = modes.includes('review');
@@ -120,7 +122,9 @@ export function KnowledgeTab({ courseId }: { courseId: string }) {
       }
     }
     setUploading(false);
-    toast.success('Video added as a draft — it is being transcribed; publish it when ready');
+    toast.success(res.data.status === 'ready'
+      ? 'YouTube video saved as a draft. Publish it for students to watch.'
+      : 'Video added as a draft. Transcription is in progress.');
     void load();
     return true;
   };
@@ -145,6 +149,18 @@ export function KnowledgeTab({ courseId }: { courseId: string }) {
       return;
     }
     toast.success('Video processing restarted');
+    void load();
+  };
+
+  const addCaptions = async (video: KnowledgeFile, file: File) => {
+    setUploadingCaptions(true);
+    const res = await apiClient.uploadVideoCaptions(courseId, video.id, file);
+    setUploadingCaptions(false);
+    if (!res.success) {
+      toast.error(res.error?.message ?? 'Could not import captions');
+      return;
+    }
+    toast.success('Caption indexing started');
     void load();
   };
 
@@ -215,8 +231,8 @@ export function KnowledgeTab({ courseId }: { courseId: string }) {
         <h2 className="font-medium text-slate-900 dark:text-white">Upload teaching material</h2>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
           PDF, Word, PowerPoint or a lecture video (MP4, WebM, MOV, or a YouTube link).
-          Speaker notes in a deck are ingested too; a video&rsquo;s speech is transcribed, and
-          students can open it at the moment an answer cites. Uploads start as drafts —
+          Uploaded videos are transcribed. For a YouTube link, attach SRT or WebVTT captions
+          if you want the tutor to cite the video. Uploads start as drafts —
           students cannot see them until you publish.
         </p>
 
@@ -416,89 +432,118 @@ export function KnowledgeTab({ courseId }: { courseId: string }) {
           </p>
         ) : (
           <ul className="space-y-2">
-            {files.map((f) => (
-              <li
-                key={f.id}
-                className="flex items-center justify-between gap-4 rounded-lg border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/5"
-              >
-                <div className="min-w-0">
-                  <p className="truncate font-medium text-slate-900 dark:text-white">{f.title}</p>
-                  <p className="mt-0.5 flex flex-wrap gap-2 text-xs text-slate-500 dark:text-slate-400">
-                    <StatusPill file={f} />
-                    <span>
-                      {(f.target_modes ?? [f.default_mode])
-                        .map((m) => MODE_LABELS[m] ?? m)
-                        .join(' · ')}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => void retopic(f)}
-                      className="underline decoration-dotted hover:text-slate-700 dark:hover:text-slate-200"
-                      title="Change topic"
-                    >
-                      {f.topic || 'No topic'}
-                    </button>
-                    {f.difficulty ? (
-                      <span className="capitalize">{f.difficulty}</span>
-                    ) : null}
-                    {f.question_formats?.length ? (
+            {files.map((f) => {
+              const youtubeLink = f.media_url && youtubeEmbedUrl(f.media_url) ? f.media_url : null;
+              const canPublish = Boolean(youtubeLink) || f.status === 'ready';
+              return (
+                <li
+                  key={f.id}
+                  className="flex items-center justify-between gap-4 rounded-lg border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/5"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-slate-900 dark:text-white">{f.title}</p>
+                    <p className="mt-0.5 flex flex-wrap gap-2 text-xs text-slate-500 dark:text-slate-400">
+                      <StatusPill file={f} isYouTube={Boolean(youtubeLink)} />
+                      {youtubeLink && (
+                        <a href={youtubeLink} target="_blank" rel="noopener noreferrer" className="underline">
+                          Watch on YouTube
+                        </a>
+                      )}
+                      {youtubeLink && !f.total_chunks && (
+                        <span>{f.status === 'processing' ? 'Indexing captions…' : 'No transcript for the tutor'}</span>
+                      )}
                       <span>
-                        {f.question_formats
-                          .map(
-                            (q) =>
-                              QUESTION_FORMATS.find((x) => x.value === q)?.label ?? q
-                          )
-                          .join(', ')}
+                        {(f.target_modes ?? [f.default_mode])
+                          .map((m) => MODE_LABELS[m] ?? m)
+                          .join(' · ')}
                       </span>
-                    ) : null}
-                    {f.total_chunks ? <span>{f.total_chunks} chunks</span> : null}
-                  </p>
-                </div>
-
-                <div className="flex flex-shrink-0 items-center gap-1">
-                  {(f.media_url || VIDEO_EXT.test(f.source_filename)) &&
-                    (f.status === 'failed' || f.status === 'processing') && (
                       <button
                         type="button"
-                        onClick={() => void retryVideo(f)}
-                        disabled={retryingId === f.id}
-                        className="rounded-lg p-2 text-slate-500 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-40 dark:hover:bg-cyan-300/10 dark:hover:text-cyan-200"
-                        title="Retry video transcription"
-                        aria-label={`Retry processing ${f.title}`}
+                        onClick={() => void retopic(f)}
+                        className="underline decoration-dotted hover:text-slate-700 dark:hover:text-slate-200"
+                        title="Change topic"
                       >
-                        <RefreshCw className={`h-4 w-4 ${retryingId === f.id ? 'animate-spin' : ''}`} />
+                        {f.topic || 'No topic'}
                       </button>
+                      {f.difficulty ? (
+                        <span className="capitalize">{f.difficulty}</span>
+                      ) : null}
+                      {f.question_formats?.length ? (
+                        <span>
+                          {f.question_formats
+                            .map(
+                              (q) =>
+                                QUESTION_FORMATS.find((x) => x.value === q)?.label ?? q
+                            )
+                            .join(', ')}
+                        </span>
+                      ) : null}
+                      {f.total_chunks ? <span>{f.total_chunks} chunks</span> : null}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-shrink-0 items-center gap-1">
+                    {youtubeLink && !f.total_chunks && f.status !== 'processing' && (
+                      <label className="cursor-pointer rounded-lg p-2 text-slate-500 hover:bg-slate-100 focus-within:ring-2 dark:hover:bg-white/10" title="Add SRT or WebVTT captions">
+                        <Captions className="h-4 w-4" />
+                        <input
+                          type="file"
+                          className="sr-only"
+                          aria-label={`Add captions to ${f.title}`}
+                          accept=".srt,.vtt"
+                          disabled={uploadingCaptions}
+                          onChange={(event) => {
+                            const file = event.target.files?.[0];
+                            if (file) void addCaptions(f, file);
+                            event.target.value = '';
+                          }}
+                        />
+                      </label>
                     )}
-                  <button
-                    type="button"
-                    onClick={() => void togglePublish(f)}
-                    disabled={f.status !== 'ready'}
-                    title={
-                      f.status !== 'ready'
-                        ? 'Wait for processing to finish'
-                        : f.is_published === false
-                          ? 'Publish to students'
-                          : 'Hide from students'
-                    }
-                    className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 disabled:opacity-30 dark:hover:bg-white/10"
-                  >
-                    {f.is_published === false ? (
-                      <EyeOff className="h-4 w-4" />
-                    ) : (
-                      <Eye className="h-4 w-4" />
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void remove(f)}
-                    className="rounded-lg p-2 text-slate-500 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10"
-                    title="Remove"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-              </li>
-            ))}
+                    {!youtubeLink && (f.media_url || VIDEO_EXT.test(f.source_filename)) &&
+                      (f.status === 'failed' || f.status === 'processing') && (
+                        <button
+                          type="button"
+                          onClick={() => void retryVideo(f)}
+                          disabled={retryingId === f.id}
+                          className="rounded-lg p-2 text-slate-500 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-40 dark:hover:bg-cyan-300/10 dark:hover:text-cyan-200"
+                          title="Retry video transcription"
+                          aria-label={`Retry processing ${f.title}`}
+                        >
+                          <RefreshCw className={`h-4 w-4 ${retryingId === f.id ? 'animate-spin' : ''}`} />
+                        </button>
+                      )}
+                    <button
+                      type="button"
+                      onClick={() => void togglePublish(f)}
+                      disabled={!canPublish}
+                      title={
+                        !canPublish
+                          ? 'Wait for processing to finish'
+                          : f.is_published === false
+                            ? 'Publish to students'
+                            : 'Hide from students'
+                      }
+                      className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 disabled:opacity-30 dark:hover:bg-white/10"
+                    >
+                      {f.is_published === false ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void remove(f)}
+                      className="rounded-lg p-2 text-slate-500 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10"
+                      title="Remove"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>
@@ -506,10 +551,10 @@ export function KnowledgeTab({ courseId }: { courseId: string }) {
   );
 }
 
-function StatusPill({ file }: { file: KnowledgeFile }) {
-  if (file.status === 'processing')
+function StatusPill({ file, isYouTube }: { file: KnowledgeFile; isYouTube: boolean }) {
+  if (!isYouTube && file.status === 'processing')
     return <span className="text-blue-600 dark:text-cyan-300">Processing…</span>;
-  if (file.status === 'failed')
+  if (!isYouTube && file.status === 'failed')
     return <span className="text-red-600 dark:text-red-400">Failed</span>;
   if (file.is_published === false)
     return <span className="text-amber-600 dark:text-amber-400">Draft</span>;

@@ -2,17 +2,17 @@
 export function youtubeEmbedUrl(raw: string): string | null {
   try {
     const url = new URL(raw);
-    const host = url.hostname.toLowerCase().replace(/^www\./, '').replace(/^m\./, '');
+    if (url.protocol !== 'https:' || url.username || url.password || url.port) return null;
+    const host = url.hostname.toLowerCase().replace(/^(www|m)\./, '');
+    const parts = url.pathname.split('/').filter(Boolean);
     let id = '';
 
-    if (host === 'youtu.be') id = url.pathname.split('/').filter(Boolean)[0] ?? '';
+    if (host === 'youtu.be' && parts.length === 1) id = parts[0];
     if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
-      id = url.searchParams.get('v') ?? '';
-      if (!id && /^\/(embed|shorts)\//.test(url.pathname)) {
-        id = url.pathname.split('/').filter(Boolean)[1] ?? '';
-      }
+      if (url.pathname === '/watch') id = url.searchParams.get('v') ?? '';
+      if (parts.length === 2 && ['embed', 'shorts', 'live'].includes(parts[0])) id = parts[1];
     }
-    if (!/^[A-Za-z0-9_-]{6,20}$/.test(id)) return null;
+    if (!/^[A-Za-z0-9_-]{11}$/.test(id)) return null;
 
     const start = Math.max(0, Number.parseInt(url.searchParams.get('t') ?? '0', 10) || 0);
     const embed = new URL(`https://www.youtube-nocookie.com/embed/${id}`);
