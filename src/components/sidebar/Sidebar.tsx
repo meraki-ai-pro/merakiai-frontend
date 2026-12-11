@@ -89,10 +89,10 @@ export function Sidebar() {
         <NewChat iconOnly={collapsed} />
         <NavLink href="/dashboard/activities" testId="nav-activities" icon={ListChecks} label="Activities" collapsed={collapsed}
           badge={activitiesTodo} urgent={locked} badgeTitle={locked ? 'A required activity is waiting' : 'Activities to do'} />
-        {/* Exams set by the lecturer. Pre/post tests were removed from the
+        {/* Assessments set by the lecturer. Pre/post tests were removed from the
             student view at the client's request. */}
-        <NavLink href="/dashboard/assessments" testId="nav-assessments" icon={GraduationCap} label="Exams" collapsed={collapsed}
-          badge={examsDue} badgeTitle="Exams you can sit now" />
+        <NavLink href="/dashboard/assessments" testId="nav-assessments" icon={GraduationCap} label="Assessments" collapsed={collapsed}
+          badge={examsDue} badgeTitle="Assessments you can take now" />
         <NavLink href="/dashboard/videos" testId="nav-videos" icon={Film} label="YouTube/Animations" collapsed={collapsed} />
         <NavLink href="/dashboard/archived" testId="nav-archived" icon={Archive} label="Archived" title="Archived sessions" collapsed={collapsed} />
       </div>

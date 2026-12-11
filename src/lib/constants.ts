@@ -159,7 +159,7 @@ export const REVIEW_SESSION_TYPES = [
   {
     value: 'short_answer',
     label: 'Short Answer',
-    desc: 'Write a concise answer to an exam-style question',
+    desc: 'Write a concise answer to an assessment question',
   },
 ] as const;
 

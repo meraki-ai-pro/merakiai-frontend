@@ -3,11 +3,11 @@
 /**
  * Course workspace — Lecturer doc §7.
  *
- * Tabs are Overview | Knowledge | Students | Concept Animations | Exams | Data Center | Settings.
+ * Tabs are Overview | Knowledge | Students | Concept Animations | Assessments | Data Center | Settings.
  * Topics is deliberately absent: there is no topics table yet, and documents
  * carry a free-text topic field which is enough for the pilot.
  *
- * "Exams" replaced "Pre/post tests" when the client retired the pre/post
+ * "Assessments" replaced "Pre/post tests" when the client retired the pre/post
  * instrument from the student view; the tab now sets tests, mid-sems and
  * finals, and still shows any earlier pre/post papers read-only.
  */
@@ -33,7 +33,7 @@ const TABS = [
   'Knowledge',
   'Students',
   'Concept Animations',
-  'Exams',
+  'Assessments',
   'Data Center',
   'Settings',
 ] as const;
@@ -44,7 +44,7 @@ const TAB_ICONS: Record<Tab, React.ElementType> = {
   Knowledge: BookOpenText,
   Students: Users,
   'Concept Animations': Clapperboard,
-  Exams: ClipboardCheck,
+  Assessments: ClipboardCheck,
   'Data Center': Database,
   Settings,
 };
@@ -119,12 +119,12 @@ export default function CourseWorkspace() {
       </div>
 
       {tab === 'Overview' && (
-        <CourseOverview courseId={courseId} onOpenExams={() => setTab('Exams')} />
+        <CourseOverview courseId={courseId} onOpenExams={() => setTab('Assessments')} />
       )}
       {tab === 'Knowledge' && <KnowledgeTab courseId={courseId} />}
       {tab === 'Students' && <StudentsTab courseId={courseId} />}
       {tab === 'Concept Animations' && <VideosTab courseId={courseId} />}
-      {tab === 'Exams' && <AssessmentsTab courseId={courseId} />}
+      {tab === 'Assessments' && <AssessmentsTab courseId={courseId} />}
       {tab === 'Data Center' && <DataCenterTab courseId={courseId} />}
       {tab === 'Settings' && course && (
         <SettingsTab course={course} onSaved={setCourse} />

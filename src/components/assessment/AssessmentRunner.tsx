@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Student exams: list, sit, submit, and read released results.
+ * Student assessments: list, sit, submit, and read released results.
  *
  * Built after aptitude-test platforms — one question per screen, a navigator,
  * flag-for-review, a review page before submitting — and to UDL:
@@ -151,7 +151,7 @@ export function AssessmentRunner() {
 
   if (!selectedCourseId) {
     return shell(
-      'Exams',
+      'Assessments',
       <p className="text-slate-500 dark:text-slate-400">
         Choose a course first — use the course picker at the top of the screen, or enter the invite
         code your instructor gave you.
@@ -189,7 +189,7 @@ export function AssessmentRunner() {
           feedback on every question.
         </p>
         <button type="button" onClick={() => setSubmitted(null)} className="mt-5 rounded-lg bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700">
-          Back to exams
+          Back to assessments
         </button>
       </div>,
     );
@@ -214,12 +214,12 @@ export function AssessmentRunner() {
   }
 
   return shell(
-    'Exams',
+    'Assessments',
     loading ? (
       <p className="text-slate-500">Loading…</p>
     ) : available.length === 0 ? (
       <p className="rounded-lg border border-dashed border-slate-300 p-8 text-center text-slate-500 dark:border-white/15">
-        No exams have been published for this course yet.
+        No assessments have been published for this course yet.
       </p>
     ) : (
       <ul className="space-y-3">
@@ -308,7 +308,7 @@ function StartScreen({
           <li>The clock starts when you press Start and keeps running if you leave. At zero your answers are submitted.</li>
         ) : null}
         <li>
-          The paper opens in full screen. Leaving the exam window, leaving full screen, copying or pasting is
+          The paper opens in full screen. Leaving the assessment window, leaving full screen, copying or pasting is
           recorded and shown to your instructor with your marks.
         </li>
       </ul>
@@ -528,7 +528,7 @@ function ExamSitting({
       {integrity.leaves > 0 && (
         <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-100">
           <span>
-            You left the exam {integrity.leaves} time{integrity.leaves === 1 ? '' : 's'}. This is recorded and your
+            You left the assessment {integrity.leaves} time{integrity.leaves === 1 ? '' : 's'}. This is recorded and your
             instructor will see it with your marks.
           </span>
           {!integrity.fullscreen && integrity.canFullscreen && (
@@ -542,7 +542,7 @@ function ExamSitting({
       {integrity.canFullscreen && !integrity.fullscreen && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/85 p-6 backdrop-blur-sm">
           <div role="alertdialog" aria-modal="true" aria-labelledby="exam-focus-title" className="w-full max-w-md rounded-2xl border border-amber-300/40 bg-white p-6 text-center shadow-2xl dark:bg-slate-900">
-            <h2 id="exam-focus-title" className="text-xl font-semibold text-slate-950 dark:text-white">Return to the exam</h2>
+            <h2 id="exam-focus-title" className="text-xl font-semibold text-slate-950 dark:text-white">Return to the assessment</h2>
             <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
               Leaving full screen is recorded for your instructor. Return to full screen to continue the paper.
             </p>
@@ -783,7 +783,7 @@ function ResultView({ result, courseId, onBack }: { result: MyResult; courseId: 
         })}
       </ol>
       <button type="button" onClick={onBack} className="rounded-lg bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700">
-        Back to exams
+        Back to assessments
       </button>
     </div>
   );
@@ -860,7 +860,7 @@ function useExamIntegrity(assessmentId: string, submittedRef: React.MutableRefOb
     const block = (kind: 'paste' | 'copy') => (e: ClipboardEvent) => {
       if (submittedRef.current) return;
       e.preventDefault();
-      toast.error(kind === 'paste' ? 'Pasting is not allowed in an exam.' : 'Copying is not allowed in an exam.');
+      toast.error(kind === 'paste' ? 'Pasting is not allowed in an assessment.' : 'Copying is not allowed in an assessment.');
       record(kind);
     };
     const onPaste = block('paste');

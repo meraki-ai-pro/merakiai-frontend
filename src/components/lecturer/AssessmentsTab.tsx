@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Exams tab — tests, mid-sems, end-of-semester exams and quizzes.
+ * Assessments tab for tests, mid-semester assessments, finals and quizzes.
  *
  * A paper goes: draft (questions typed, or imported from a PDF/Word paper and
  * reviewed) → published (students can sit it inside its window) → marked
@@ -76,15 +76,15 @@ export function AssessmentsTab({ courseId }: { courseId: string }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="flex items-center gap-2 font-medium text-slate-900 dark:text-white">
-              <GraduationCap className="h-4 w-4" /> Exams
+              <GraduationCap className="h-4 w-4" /> Assessments
             </h2>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              Set tests, mid-sems and final exams. Type questions or import a PDF/Word paper.
+              Set quizzes, tests, mid-semester assessments and finals. Type questions or import a PDF/Word paper.
               Each student’s timer starts when they begin. Latest start is closing time minus their duration, including extra-time accommodations.
             </p>
           </div>
           <button type="button" onClick={() => setCreating((v) => !v)} data-testid="new-assessment" className={primary}>
-            <Plus className="h-4 w-4" /> {creating ? 'Cancel' : 'New exam'}
+            <Plus className="h-4 w-4" /> {creating ? 'Cancel' : 'New assessment'}
           </button>
         </div>
         {creating && (
@@ -105,7 +105,7 @@ export function AssessmentsTab({ courseId }: { courseId: string }) {
           <p className="text-sm text-slate-500">Loading…</p>
         ) : exams.length === 0 ? (
           <p className="rounded-lg border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-white/15">
-            No exams yet.
+            No assessments yet.
           </p>
         ) : (
           <ul className="space-y-3">
@@ -151,10 +151,10 @@ function CreateExamForm({ courseId, onCreated }: { courseId: string; onCreated: 
     });
     setBusy(false);
     if (!res.success || !res.data) {
-      toast.error(res.error?.message ?? 'Could not create the exam');
+      toast.error(res.error?.message ?? 'Could not create the assessment');
       return;
     }
-    toast.success('Exam created — now add questions');
+    toast.success('Assessment created. You can now add questions.');
     onCreated(res.data.assessment);
   };
 
@@ -197,7 +197,7 @@ function CreateExamForm({ courseId, onCreated }: { courseId: string; onCreated: 
       <StudentPicker courseId={courseId} value={targets} onChange={setTargets} />
       <div>
         <button type="button" onClick={() => void submit()} disabled={busy || !title.trim()} data-testid="create-assessment-submit" className={primary}>
-          {busy && <Loader2 className="h-4 w-4 animate-spin" />} Create exam
+          {busy && <Loader2 className="h-4 w-4 animate-spin" />} Create assessment
         </button>
       </div>
     </div>
@@ -210,7 +210,7 @@ function ExamRow({ courseId, exam, expanded, onToggle, onChanged }: { courseId: 
   const [busy, setBusy] = useState(false);
 
   const publish = async () => {
-    if (!window.confirm('Publish this exam? Students can sit it inside its window, and its questions can no longer be changed.')) return;
+    if (!window.confirm('Publish this assessment? Students can take it during its scheduled window. Publishing locks the questions.')) return;
     setBusy(true);
     const res = await apiClient.publishAssessment(exam.id);
     setBusy(false);
@@ -223,7 +223,7 @@ function ExamRow({ courseId, exam, expanded, onToggle, onChanged }: { courseId: 
     setBusy(true);
     const res = await apiClient.reuseAssessment(exam.id);
     setBusy(false);
-    if (!res.success) return void toast.error(res.error?.message ?? 'Could not reuse exam');
+    if (!res.success) return void toast.error(res.error?.message ?? 'Could not reuse assessment');
     toast.success('Draft copy created. Set its dates and student group before publishing.');
     onChanged();
   };
@@ -245,7 +245,7 @@ function ExamRow({ courseId, exam, expanded, onToggle, onChanged }: { courseId: 
           </p>
         </button>
         <div className="flex items-center gap-2">
-          <button type="button" className={quiet} disabled={busy} onClick={() => void reuse()}>Reuse exam</button>
+          <button type="button" className={quiet} disabled={busy} onClick={() => void reuse()}>Reuse assessment</button>
           <span className={cn('text-xs font-medium', exam.is_published ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500')}>{status}</span>
           {!exam.is_published && (
             <button type="button" onClick={() => void publish()} disabled={busy} data-testid={`publish-${exam.id}`} className="flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-30">
@@ -345,7 +345,7 @@ function StudentPicker({ courseId, value, onChange }: { courseId: string; value:
 
   return (
     <fieldset className="text-sm">
-      <legend className="text-slate-600 dark:text-slate-300">Who sits this exam</legend>
+      <legend className="text-slate-600 dark:text-slate-300">Who can take this assessment</legend>
       <div className="mt-1 flex flex-wrap gap-4">
         <label className="flex items-center gap-1.5"><input type="radio" checked={!chosen} onChange={() => pick(true)} /> Everyone on the course</label>
         <label className="flex items-center gap-1.5"><input type="radio" checked={chosen} onChange={() => pick(false)} data-testid="exam-chosen-students" /> Chosen students</label>
@@ -359,7 +359,7 @@ function StudentPicker({ courseId, value, onChange }: { courseId: string; value:
                 <span className="truncate">{s.name ?? s.email}</span>
               </label>
             ))}
-            <p className="mt-1 text-xs text-slate-500">{value.length ? `${value.length} chosen — only they will see this exam.` : 'Tick at least one student, or choose everyone.'}</p>
+            <p className="mt-1 text-xs text-slate-500">{value.length ? `${value.length} chosen — only they will see this assessment.` : 'Tick at least one student, or choose everyone.'}</p>
           </div>
         )
       )}
@@ -815,7 +815,7 @@ function AccommodationsPanel({ courseId }: { courseId: string }) {
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex w-full items-center justify-between text-left">
         <span>
           <span className="flex items-center gap-2 font-medium"><Users className="h-4 w-4" /> Extra time</span>
-          <span className="text-sm text-slate-500">Accessibility arrangements: these extra minutes are added to every timed exam on this course.</span>
+          <span className="text-sm text-slate-500">Accessibility arrangements: these extra minutes are added to every timed assessment on this course.</span>
         </span>
         <span className="text-xs text-blue-600 dark:text-cyan-300">{open ? 'Hide' : 'Manage'}</span>
       </button>
@@ -846,7 +846,7 @@ function AccommodationsPanel({ courseId }: { courseId: string }) {
 }
 
 const INTEGRITY_LABELS = {
-  left_window: 'left the exam',
+  left_window: 'left the assessment',
   exited_fullscreen: 'left full screen',
   paste: 'tried to paste',
   copy: 'tried to copy',

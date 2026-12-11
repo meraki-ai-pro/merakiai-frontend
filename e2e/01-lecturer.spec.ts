@@ -228,8 +228,8 @@ test('lecturer: onboarding, course, materials, videos, assessments, students', a
 
   // ── 10. Exams ─────────────────────────────────────────────────────────────
   // Pre/post tests were retired from the student view; lecturers set exams.
-  await page.getByRole('tab', { name: 'Exams' }).click();
-  await caption(page, 'Exams: class tests, mid-sems and finals — typed or imported from a paper.');
+  await page.getByRole('tab', { name: 'Assessments' }).click();
+  await caption(page, 'Assessments: class tests, mid-semester assessments and finals — typed or imported from a paper.');
   await page.getByTestId('new-assessment').click();
 
   await page.getByTestId('assessment-title').fill('Differentiation — class test');

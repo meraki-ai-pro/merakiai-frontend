@@ -652,7 +652,7 @@ function ExamsPanel({
   return (
     <Panel
       icon={ClipboardCheck}
-      title="Exams"
+      title="Assessments"
       action={
         (exams?.length ?? 0) > 0 && (
           <button
@@ -669,15 +669,15 @@ function ExamsPanel({
       }
     >
       {!exams || exams.length === 0 ? (
-        <NotMeasured reason="no exams have been set on this course yet." />
+        <NotMeasured reason="no assessments have been set on this course yet." />
       ) : (
         <>
           {sat.length > 0 && (
             <div className="grid gap-5 lg:grid-cols-2">
               <div>
-                <p className="mb-1 text-xs font-medium text-slate-500 dark:text-slate-400">Average score per exam</p>
+                <p className="mb-1 text-xs font-medium text-slate-500 dark:text-slate-400">Average score per assessment</p>
                 <CategoryBars
-                  ariaLabel="Average score per exam"
+                  ariaLabel="Average score per assessment"
                   valueLabel="Average score"
                   unit="%"
                   max={100}
@@ -693,7 +693,7 @@ function ExamsPanel({
                       <select
                         value={focus.id}
                         onChange={(e) => setSelected(e.target.value)}
-                        aria-label="Exam to show"
+                        aria-label="Assessment to show"
                         className="max-w-[60%] truncate rounded-md border border-slate-200 bg-white px-2 py-1 text-xs dark:border-white/15 dark:bg-slate-900"
                       >
                         {sat.map((e) => (
@@ -716,8 +716,8 @@ function ExamsPanel({
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wider text-slate-500 dark:border-white/10">
-                  <th className="py-2 pr-4">Exam</th>
-                  <th className="py-2 pr-4" title="Students who have taken this exam">Taken</th>
+                  <th className="py-2 pr-4">Assessment</th>
+                  <th className="py-2 pr-4" title="Students who have taken this assessment">Taken</th>
                   <th className="py-2 pr-4">Average</th>
                   <th className="py-2 pr-4">Median</th>
                   <th className="py-2 pr-4">High / low</th>
@@ -760,13 +760,13 @@ function ExamsPanel({
               </tbody>
             </table>
             <p className="mt-2 text-xs text-slate-400">
-              Pass mark 50%. The Excel file has a summary sheet and one sheet per exam with every
+              Pass mark 50%. The Excel file has a summary sheet and one sheet per assessment with every
               student&rsquo;s mark on every question.
               {onOpenExams && (
                 <>
                   {' '}
                   <button type="button" onClick={onOpenExams} className="font-medium text-blue-600 hover:underline dark:text-cyan-300">
-                    Open Exams
+                    Open Assessments
                   </button>
                 </>
               )}

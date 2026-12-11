@@ -44,8 +44,8 @@ const modeCards = [
     accent: 'text-amber-200',
     bg: 'bg-amber-400/[0.15]',
     title: 'Check what you actually know',
-    copy: 'Review mode helps you test understanding with focused questions. It is built for revision, quick recall, and finding weak areas before quizzes, labs, or exams.',
-    bullets: ['Adaptive review questions', 'Progress tracked per topic', 'Text-first exam preparation'],
+    copy: 'Review mode helps you test understanding with focused questions. It is built for revision, quick recall, and finding weak areas before quizzes, labs, or other assessments.',
+    bullets: ['Adaptive review questions', 'Progress tracked per topic', 'Text-first assessment preparation'],
   },
 ]
 
@@ -331,7 +331,7 @@ export default function Home() {
               {[
                 { icon: MessageSquare, label: 'Learn', value: 'Explain concepts and answer follow-ups' },
                 { icon: FlaskConical, label: 'Scenarios', value: 'Work through guided exercises in Review' },
-                { icon: BookOpenCheck, label: 'Review', value: 'Test recall and exam readiness' },
+                { icon: BookOpenCheck, label: 'Review', value: 'Test recall and assessment readiness' },
                 { icon: Video, label: 'Video', value: 'Use avatar answers when visual delivery helps' },
               ].map((item) => (
                 <div key={item.label} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm shadow-blue-950/[0.04] dark:border-white/[0.1] dark:bg-slate-950/40 dark:shadow-none">

@@ -13,8 +13,8 @@ export type QuestionType = 'mcq' | 'fill_blank' | 'short_answer';
 export const EXAM_KIND_LABELS: Record<AssessmentKind, string> = {
   quiz: 'Quiz',
   test: 'Class test',
-  midsem: 'Mid-semester exam',
-  final: 'End-of-semester exam',
+  midsem: 'Mid-semester assessment',
+  final: 'End-of-semester assessment',
   pre: 'Pre-test (retired)',
   post: 'Post-test (retired)',
   retention: 'Retention test (retired)',

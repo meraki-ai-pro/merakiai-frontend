@@ -217,7 +217,7 @@ const KIND_STYLE: Record<TimelineKind, { label: string; dot: string }> = {
   struggling: { label: 'Struggling', dot: 'bg-red-500' },
   misconception: { label: 'Misconception', dot: 'bg-red-500' },
   tutoring: { label: 'Tutor help', dot: 'bg-blue-500' },
-  exam: { label: 'Exam', dot: 'bg-violet-500' },
+  exam: { label: 'Assessment', dot: 'bg-violet-500' },
 };
 
 export function StudentTimelineDialog({

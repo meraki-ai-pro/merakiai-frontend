@@ -38,7 +38,7 @@ export const metadata: Metadata = {
     'Statistics tutor',
     'Calculus tutor',
     'AI educational assistant',
-    'exam revision',
+    'assessment revision',
     'interactive assessments',
   ],
   authors: [{ name: 'Meraki AI', url: '/' }],

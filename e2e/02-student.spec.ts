@@ -263,7 +263,7 @@ test('student: enrol, learn, review, guided scenario, exam, feedback', async ({ 
   await caption(page, 'Feedback recorded against the session and the student.');
 
   // ── 8. Exam ───────────────────────────────────────────────────────────────
-  await caption(page, 'Opening the exams the lecturer published.');
+  await caption(page, 'Opening the assessments the lecturer published.');
   await page.getByTestId('nav-assessments').click();
   await page.waitForURL(/\/dashboard\/assessments/, { timeout: 30_000 });
 

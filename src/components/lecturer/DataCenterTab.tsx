@@ -18,7 +18,7 @@ const DATASETS: { id: DataCenterDataset; title: string; help: string; when: stri
   { id: 'students', title: 'Students', help: 'Class list: email, name, status, extra time.', when: 'enrolled' },
   { id: 'sessions', title: 'Sessions', help: 'Every study session: student, mode, text or video.', when: 'started' },
   { id: 'conversations', title: 'Questions & answers', help: 'Each student message and the tutor’s answer.', when: 'asked' },
-  { id: 'exam_results', title: 'Exam results', help: 'Overview workbook: summary and one sheet per exam, including integrity decisions.', when: 'submitted' },
+  { id: 'exam_results', title: 'Assessment results', help: 'Overview workbook: summary and one sheet per assessment, including integrity decisions.', when: 'submitted' },
   { id: 'mastery', title: 'Topic mastery', help: 'Each student’s mastery per topic.', when: 'last updated' },
   { id: 'activities', title: 'Assigned activities', help: 'Intervention Studio lessons and practice, and their status.', when: 'assigned' },
   { id: 'engagement', title: 'Activity log', help: 'Questions answered, sources opened, videos watched, narration played.', when: 'happened' },
@@ -46,7 +46,7 @@ export function DataCenterTab({ courseId }: { courseId: string }) {
     if (dataset === 'exam_results') {
       const ok = await apiClient.downloadExamResults(courseId);
       setBusy(null);
-      if (!ok) toast.error('Could not prepare exam results');
+      if (!ok) toast.error('Could not prepare assessment results');
       return;
     }
     const res = await apiClient.downloadCourseData(courseId, dataset, start || undefined, end || undefined);
@@ -112,7 +112,7 @@ export function DataCenterTab({ courseId }: { courseId: string }) {
                 <FileSpreadsheet className="h-4 w-4 text-emerald-600" /> {d.title}
               </p>
               <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{d.help}</p>
-              <p className="mt-1 text-xs text-slate-400">{d.id === 'exam_results' ? 'All exams, matching the Overview download.' : `Dated by when it was ${d.when}.`}</p>
+              <p className="mt-1 text-xs text-slate-400">{d.id === 'exam_results' ? 'All assessments, matching the Overview download.' : `Dated by when it was ${d.when}.`}</p>
             </div>
             <button type="button" onClick={() => void download(d.id)} disabled={!!busy || backwards} data-testid={`download-${d.id}`}
               className="flex flex-shrink-0 items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-40">

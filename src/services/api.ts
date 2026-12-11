@@ -999,7 +999,7 @@ class ApiClient {
       const url = URL.createObjectURL(await res.blob());
       const a = Object.assign(document.createElement('a'), {
         href: url,
-        download: `${courseId}-exam-results.xlsx`,
+        download: `${courseId}-assessment-results.xlsx`,
       });
       a.click();
       URL.revokeObjectURL(url);

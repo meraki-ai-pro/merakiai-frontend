@@ -49,7 +49,7 @@ const MODE_CARDS = [
     bullets: [
       { icon: ClipboardCheck, text: 'Multiple choice, fill-in-the-blank, short answer or a guided scenario' },
       { icon: BarChart2,      text: 'Difficulty adapts after every answer based on your score' },
-      { icon: ListChecks,     text: 'Text-only, fast-paced — ideal for exam prep' },
+      { icon: ListChecks,     text: 'Text-only, fast-paced — ideal for assessment prep' },
     ],
     cta: 'Choose format',
   },

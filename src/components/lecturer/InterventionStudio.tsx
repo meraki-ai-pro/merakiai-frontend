@@ -6,7 +6,7 @@
  * Opened from a misconception on the radar, a student on the attention list,
  * or a weak topic, it carries that focus — topic, misconception, the students
  * — into actions. Every action produces something the lecturer approves
- * before a student sees it: practice papers are created as DRAFTS in the Exams
+ * before a student sees it: practice papers are created as DRAFTS in the Assessments
  * tab, and a mini-lesson is drafted here, edited, then sent.
  *
  * Backend: app/api/v1/lecturer/interventions.py.
@@ -229,10 +229,10 @@ export function InterventionStudio({
             <p className="mt-3 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-200" data-testid="intervention-draft">
               Draft “{draft.title}” created with {draft.questions} questions
               {draft.students ? ` for ${draft.students} student${draft.students === 1 ? '' : 's'}` : ''}. It is
-              not published: check the questions and publish it from the Exams tab.
+              not published: check the questions and publish it from the Assessments tab.
               {onOpenExams && (
                 <button type="button" onClick={onOpenExams} className="ml-2 font-medium underline">
-                  Open Exams
+                  Open Assessments
                 </button>
               )}
             </p>
