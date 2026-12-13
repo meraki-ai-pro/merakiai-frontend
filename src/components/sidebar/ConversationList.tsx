@@ -3,6 +3,7 @@
 import { openWhileLocked, useActivityStore } from '@/store/activityStore';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useChatStore } from '@/store/chatStore';
+import { useCourseStore } from '@/store/courseStore';
 import { Trash2, Pencil, Check, X, MessageSquare, BookOpen, FlaskConical, ClipboardCheck, Loader2, MoreVertical, Pin, PinOff, Archive } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { cn } from '@/lib/utils';
@@ -37,7 +38,14 @@ function timeAgoLabel(date: Date): string {
 
 export function ConversationList({ searchQuery = '' }: ConversationListProps) {
   const router             = useRouter();
-  const sessions          = useChatStore((s) => s.sessions);
+  const allSessions       = useChatStore((s) => s.sessions);
+  const courses           = useCourseStore((s) => s.courses);
+  const selectedCourseId  = useCourseStore((s) => s.selectedCourseId);
+  // Only the selected course's history. Sessions on a course that cannot be
+  // selected (withdrawn) stay listed, or nothing could ever reach them.
+  const sessions = allSessions.filter(
+    (s) => s.courseId === selectedCourseId || !courses.some((c) => c.id === s.courseId),
+  );
   const sessionsLoaded    = useChatStore((s) => s.sessionsLoadedFromBackend);
   const currentSessionId  = useChatStore((s) => s.currentSessionId);
   const setCurrentSession = useChatStore((s) => s.setCurrentSession);
@@ -186,7 +194,7 @@ export function ConversationList({ searchQuery = '' }: ConversationListProps) {
     index === 0 ? (pinned.length ? 'Pinned' : 'Recent') : index === pinned.length ? 'Recent' : null;
   const menuSession = menu ? sessions.find((s) => s.id === menu.id) : undefined;
 
-  if (!sessionsLoaded && sessions.length === 0) {
+  if (!sessionsLoaded && allSessions.length === 0) {
     return (
       <div className="flex flex-col gap-2 px-1 py-2" aria-label="Loading sessions">
         {[0, 1, 2].map((item) => (

@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { Message, Session, VideoResponse, TutorMode, ActiveModeSession, ProgressStep } from '@/types';
 import type { RetrievedSource } from '@/types/api';
+import { useCourseStore } from '@/store/courseStore';
 
 
 // Shared uuid util — safe fallback for non-secure contexts (HTTP) and SSR
@@ -139,14 +140,21 @@ export const useChatStore = create<ChatState>()(
         return session;
       },
 
-      setCurrentSession: (id) =>
+      setCurrentSession: (id) => {
         set((state) => ({
           currentSessionId: id,
           messages: id ? state.messagesBySession[id] ?? [] : [],
           currentVideoResponse: null,
           error: null,
           activeModeSession: null,
-        })),
+        }));
+        // The header follows the chat: a session is answered from its own
+        // course, so showing another one's name would mislead. Withdrawn
+        // courses are not selectable, so they leave the header alone.
+        const courseId = get().sessions.find((s) => s.id === id)?.courseId;
+        const { courses, setSelectedCourse } = useCourseStore.getState();
+        if (courseId && courses.some((c) => c.id === courseId)) setSelectedCourse(courseId);
+      },
 
       updateSession: (id, updates) =>
         set((state) => ({
@@ -332,3 +340,12 @@ export const useChatStore = create<ChatState>()(
     }
   )
 );
+
+// And the chat follows the header: picking another course (switcher or invite
+// code) closes a chat from the old one, so the next question starts fresh.
+useCourseStore.subscribe(({ selectedCourseId }, previous) => {
+  if (selectedCourseId === previous.selectedCourseId) return;
+  const { sessions, currentSessionId, setCurrentSession } = useChatStore.getState();
+  const courseId = sessions.find((s) => s.id === currentSessionId)?.courseId;
+  if (courseId && courseId !== selectedCourseId) setCurrentSession(null);
+});
