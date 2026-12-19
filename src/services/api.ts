@@ -984,7 +984,7 @@ class ApiClient {
     const qs = new URLSearchParams();
     if (start) qs.set('start', start);
     if (end) qs.set('end', end);
-    return this.request<{ filename: string; rows: number; csv: string }>(
+    return this.request<{ filename: string; rows: number; /** base64 */ xlsx: string }>(
       `/lecturer/courses/${courseId}/data/${dataset}${qs.toString() ? `?${qs}` : ''}`
     );
   }
@@ -1013,6 +1013,17 @@ class ApiClient {
     return this.request<{ students: Accommodation[] }>(
       `/assessments/course/${courseId}/accommodations`
     );
+  }
+
+  /** Extra minutes on one assessment; students not set here show their usual minutes. */
+  listAssessmentExtraTime(assessmentId: string) {
+    return this.request<{ students: Accommodation[] }>(`/assessments/${assessmentId}/extra-time`);
+  }
+
+  setAssessmentExtraTime(assessmentId: string, studentId: string, extraTimeMinutes: number) {
+    return this.request<{ status: string }>(`/assessments/${assessmentId}/extra-time/${studentId}`, {
+      method: 'PUT', body: JSON.stringify({ extra_time_minutes: extraTimeMinutes }),
+    });
   }
 
   setExtraTime(courseId: string, studentId: string, extraTimeMinutes: number) {
@@ -1061,8 +1072,19 @@ class ApiClient {
     });
   }
 
-  reuseAssessment(assessmentId: string) {
-    return this.request<{ assessment: Assessment }>(`/assessments/${assessmentId}/reuse`, { method: 'POST' });
+  /** A new draft with the same questions, under this title. */
+  reuseAssessment(assessmentId: string, title: string) {
+    return this.request<{ assessment: Assessment }>(`/assessments/${assessmentId}/reuse`, {
+      method: 'POST', body: JSON.stringify({ title }),
+    });
+  }
+
+  /** Refused with 409 when students have started or submitted it, unless deleteSubmissions. */
+  deleteAssessment(assessmentId: string, deleteSubmissions = false) {
+    return this.request<{ status: string }>(
+      `/assessments/${assessmentId}${deleteSubmissions ? '?delete_submissions=true' : ''}`,
+      { method: 'DELETE' }
+    );
   }
 
   reviewExamIntegrity(assessmentId: string, studentId: string, decision: { integrity_status: 'clear' | 'concern' | 'confirmed'; deduction: number; feedback: string }) {

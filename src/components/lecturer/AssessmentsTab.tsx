@@ -20,7 +20,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import {
-  AlertTriangle, Check, ClipboardList, Clock, FileUp, GraduationCap, Loader2, Pencil, Plus, Send,
+  AlertTriangle, Check, ClipboardList, Clock, CopyPlus, FileUp, GraduationCap, Loader2, Pencil, Plus, Send,
   Trash2, Unlock, Users,
 } from 'lucide-react';
 import { apiClient } from '@/services/api';
@@ -110,7 +110,7 @@ export function AssessmentsTab({ courseId }: { courseId: string }) {
         ) : (
           <ul className="space-y-3">
             {exams.map((a) => (
-              <ExamRow key={a.id} courseId={courseId} exam={a} expanded={openId === a.id} onToggle={() => setOpenId(openId === a.id ? null : a.id)} onChanged={load} />
+              <ExamRow key={a.id} courseId={courseId} exam={a} expanded={openId === a.id} onToggle={() => setOpenId(openId === a.id ? null : a.id)} onChanged={load} onReused={(id) => { setOpenId(id); void load(); }} />
             ))}
           </ul>
         )}
@@ -133,7 +133,10 @@ function CreateExamForm({ courseId, onCreated }: { courseId: string; onCreated: 
   const [opensAt, setOpensAt] = useState('');
   const [closesAt, setClosesAt] = useState('');
   const [targets, setTargets] = useState<string[]>([]);
+  // Only what is changed here; everyone else keeps their usual extra time.
+  const [extra, setExtra] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState(false);
+  const loadUsual = useCallback(() => apiClient.listAccommodations(courseId), [courseId]);
 
   const submit = async () => {
     if (!title.trim()) return;
@@ -149,13 +152,20 @@ function CreateExamForm({ courseId, onCreated }: { courseId: string; onCreated: 
       opens_at: fromLocalInput(opensAt),
       closes_at: fromLocalInput(closesAt),
     });
-    setBusy(false);
     if (!res.success || !res.data) {
+      setBusy(false);
       toast.error(res.error?.message ?? 'Could not create the assessment');
       return;
     }
-    toast.success('Assessment created. You can now add questions.');
-    onCreated(res.data.assessment);
+    const { assessment } = res.data;
+    const saved = await Promise.all(
+      Object.entries(extra).map(([student, mins]) => apiClient.setAssessmentExtraTime(assessment.id, student, mins)),
+    );
+    setBusy(false);
+    const failed = saved.find((x) => !x.success);
+    if (failed) toast.error(`Assessment created, but the extra time was not saved. ${failed.error?.message ?? ''}`);
+    else toast.success('Assessment created. You can now add questions.');
+    onCreated(assessment);
   };
 
   return (
@@ -195,6 +205,11 @@ function CreateExamForm({ courseId, onCreated }: { courseId: string; onCreated: 
         <textarea value={instructions} onChange={(e) => setInstructions(e.target.value)} rows={2} placeholder="Answer ALL questions. Calculators are permitted." className={input} />
       </label>
       <StudentPicker courseId={courseId} value={targets} onChange={setTargets} />
+      <ExtraTime
+        timed={!!minutes}
+        load={loadUsual}
+        onSet={async (s, mins) => { setExtra((prev) => ({ ...prev, [s.student_id]: mins })); return true; }}
+      />
       <div>
         <button type="button" onClick={() => void submit()} disabled={busy || !title.trim()} data-testid="create-assessment-submit" className={primary}>
           {busy && <Loader2 className="h-4 w-4 animate-spin" />} Create assessment
@@ -206,8 +221,10 @@ function CreateExamForm({ courseId, onCreated }: { courseId: string; onCreated: 
 
 // ── One paper ───────────────────────────────────────────────────────────────
 
-function ExamRow({ courseId, exam, expanded, onToggle, onChanged }: { courseId: string; exam: Assessment; expanded: boolean; onToggle: () => void; onChanged: () => void }) {
+function ExamRow({ courseId, exam, expanded, onToggle, onChanged, onReused }: { courseId: string; exam: Assessment; expanded: boolean; onToggle: () => void; onChanged: () => void; onReused: (id: string) => void }) {
   const [busy, setBusy] = useState(false);
+  // The title for the copy while the reuse form is open; null = closed.
+  const [copyTitle, setCopyTitle] = useState<string | null>(null);
 
   const publish = async () => {
     if (!window.confirm('Publish this assessment? Students can take it during its scheduled window. Publishing locks the questions.')) return;
@@ -220,11 +237,31 @@ function ExamRow({ courseId, exam, expanded, onToggle, onChanged }: { courseId: 
   };
 
   const reuse = async () => {
+    if (!copyTitle?.trim()) return;
     setBusy(true);
-    const res = await apiClient.reuseAssessment(exam.id);
+    const res = await apiClient.reuseAssessment(exam.id, copyTitle.trim());
     setBusy(false);
-    if (!res.success) return void toast.error(res.error?.message ?? 'Could not reuse assessment');
-    toast.success('Draft copy created. Set its dates and student group before publishing.');
+    if (!res.success || !res.data) return void toast.error(res.error?.message ?? 'Could not reuse assessment');
+    toast.success('Draft copy created. Edit its questions, dates and students, then publish.');
+    setCopyTitle(null);
+    onReused(res.data.assessment.id);
+  };
+
+  const remove = async () => {
+    if (!window.confirm(`Delete “${exam.title}” and its questions? This cannot be undone.`)) return;
+    setBusy(true);
+    let res = await apiClient.deleteAssessment(exam.id);
+    // The server counts who has sat it; deleting their marks needs its own yes.
+    if (res.error?.code === '409') {
+      if (!window.confirm(`${res.error.message}\n\nDeleting “${exam.title}” also deletes their answers and marks for good. Delete it anyway?`)) {
+        setBusy(false);
+        return;
+      }
+      res = await apiClient.deleteAssessment(exam.id, true);
+    }
+    setBusy(false);
+    if (!res.success) return void toast.error(res.error?.message ?? 'Could not delete the assessment');
+    toast.success('Assessment deleted');
     onChanged();
   };
 
@@ -244,16 +281,40 @@ function ExamRow({ courseId, exam, expanded, onToggle, onChanged }: { courseId: 
             {exam.closes_at ? ` · closes ${new Date(exam.closes_at).toLocaleString()}` : ''}
           </p>
         </button>
-        <div className="flex items-center gap-2">
-          <button type="button" className={quiet} disabled={busy} onClick={() => void reuse()}>Reuse assessment</button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className={quiet} disabled={busy} aria-expanded={copyTitle !== null} data-testid={`reuse-${exam.id}`} onClick={() => setCopyTitle(copyTitle === null ? `${exam.title.slice(0, 190)} (copy)` : null)}>
+            <CopyPlus className="h-3.5 w-3.5" /> Edit and Reuse
+          </button>
           <span className={cn('text-xs font-medium', exam.is_published ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500')}>{status}</span>
           {!exam.is_published && (
             <button type="button" onClick={() => void publish()} disabled={busy} data-testid={`publish-${exam.id}`} className="flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-30">
               <Send className="h-3.5 w-3.5" /> Publish
             </button>
           )}
+          <button type="button" onClick={() => void remove()} disabled={busy} aria-label={`Delete ${exam.title}`} title="Delete assessment" data-testid={`delete-${exam.id}`} className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-30 dark:hover:bg-red-500/10">
+            <Trash2 className="h-4 w-4" />
+          </button>
         </div>
       </div>
+
+      {copyTitle !== null && (
+        <form
+          onSubmit={(e) => { e.preventDefault(); void reuse(); }}
+          className="flex flex-wrap items-end gap-3 border-t border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-white/5"
+        >
+          <label className="min-w-[16rem] flex-1 text-sm">
+            <span className="text-slate-600 dark:text-slate-300">Title of the new assessment</span>
+            <input autoFocus value={copyTitle} maxLength={200} onChange={(e) => setCopyTitle(e.target.value)} onFocus={(e) => e.target.select()} data-testid="reuse-title" className={input} />
+          </label>
+          <button type="submit" disabled={busy || !copyTitle.trim()} className={primary}>
+            {busy && <Loader2 className="h-4 w-4 animate-spin" />} Create copy
+          </button>
+          <button type="button" onClick={() => setCopyTitle(null)} className="rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10">Cancel</button>
+          <p className="w-full text-xs text-slate-500">
+            Copies the questions, time limit and pass mark into a draft you can edit. The original and its results stay as they are.
+          </p>
+        </form>
+      )}
 
       {expanded && (
         <div className="space-y-6 border-t border-slate-200 p-4 dark:border-white/10">
@@ -273,16 +334,19 @@ function ExamRow({ courseId, exam, expanded, onToggle, onChanged }: { courseId: 
 }
 
 function SettingsPanel({ courseId, exam, onSaved }: { courseId: string; exam: Assessment; onSaved: () => void }) {
+  const [title, setTitle] = useState(exam.title);
   const [targets, setTargets] = useState<string[]>(exam.target_student_ids ?? []);
   const [minutes, setMinutes] = useState(exam.time_limit_minutes ? String(exam.time_limit_minutes) : '');
   const [passMark, setPassMark] = useState(exam.pass_mark ? String(exam.pass_mark) : '');
   const [opensAt, setOpensAt] = useState(toLocalInput(exam.opens_at));
   const [closesAt, setClosesAt] = useState(toLocalInput(exam.closes_at));
   const [busy, setBusy] = useState(false);
+  const loadExtra = useCallback(() => apiClient.listAssessmentExtraTime(exam.id), [exam.id]);
 
   const save = async () => {
     setBusy(true);
     const res = await apiClient.updateAssessment(exam.id, {
+      title: title.trim(),
       ...(minutes ? { time_limit_minutes: Number(minutes) } : { untimed: true }),
       ...(passMark ? { pass_mark: Number(passMark) } : {}),
       ...(opensAt || closesAt
@@ -298,7 +362,11 @@ function SettingsPanel({ courseId, exam, onSaved }: { courseId: string; exam: As
 
   return (
     <div>
-      <h3 className="mb-2 flex items-center gap-1.5 text-sm font-medium"><Clock className="h-4 w-4" /> Timing and students</h3>
+      <h3 className="mb-2 flex items-center gap-1.5 text-sm font-medium"><Clock className="h-4 w-4" /> Title, timing and students</h3>
+      <label className="mb-3 block text-sm">
+        <span className="text-slate-600 dark:text-slate-300">Title</span>
+        <input value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} data-testid="edit-title" className={input} />
+      </label>
       <div className="flex flex-wrap items-end gap-3">
         <label className="text-sm">
           <span className="text-slate-600 dark:text-slate-300">Minutes</span>
@@ -316,12 +384,24 @@ function SettingsPanel({ courseId, exam, onSaved }: { courseId: string; exam: As
           <span className="text-slate-600 dark:text-slate-300">Closes</span>
           <input type="datetime-local" value={closesAt} onChange={(e) => setClosesAt(e.target.value)} className={input} />
         </label>
-        <button type="button" onClick={() => void save()} disabled={busy} className={quiet}>
+        <button type="button" onClick={() => void save()} disabled={busy || !title.trim()} className={quiet}>
           {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />} Save
         </button>
       </div>
       <div className="mt-3">
         <StudentPicker courseId={courseId} value={targets} onChange={setTargets} />
+      </div>
+      <div className="mt-3">
+        <ExtraTime
+          timed={!!minutes}
+          load={loadExtra}
+          onSet={async (s, mins) => {
+            const res = await apiClient.setAssessmentExtraTime(exam.id, s.student_id, mins);
+            if (!res.success) toast.error(res.error?.message ?? 'Could not save');
+            else toast.success(`${s.name ?? s.email}: ${mins ? `+${mins} min` : 'standard time'} on this assessment`);
+            return res.success;
+          }}
+        />
       </div>
     </div>
   );
@@ -790,57 +870,96 @@ function MarkingRow({ item, onConfirm }: { item: MarkingItem; onConfirm: (score:
 
 // ── Accommodations (UDL) ────────────────────────────────────────────────────
 
-function AccommodationsPanel({ courseId }: { courseId: string }) {
+type SetExtraTime = (student: Accommodation, minutes: number) => Promise<boolean>;
+
+/** Extra time on one assessment: part of creating it, and of its settings. */
+function ExtraTime({ timed, load, onSet }: { timed: boolean; load: () => ReturnType<typeof apiClient.listAccommodations>; onSet: SetExtraTime }) {
   const [open, setOpen] = useState(false);
+  return (
+    <div className="rounded-lg border border-slate-200 p-3 text-sm dark:border-white/10" data-testid="assessment-extra-time">
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex w-full items-center justify-between gap-3 text-left">
+        <span>
+          <span className="flex items-center gap-1.5 font-medium"><Users className="h-4 w-4" /> Extra time</span>
+          <span className="text-xs text-slate-500">
+            {timed ? 'Extra minutes for individual students, on this assessment only.' : 'Set a time limit first. An untimed assessment has no clock to extend.'}
+          </span>
+        </span>
+        <span className="text-xs text-blue-600 dark:text-cyan-300">{open ? 'Hide' : 'Manage'}</span>
+      </button>
+      {open && <ExtraTimeList load={load} onSet={onSet} />}
+    </div>
+  );
+}
+
+function ExtraTimeList({ load, onSet }: { load: () => ReturnType<typeof apiClient.listAccommodations>; onSet: SetExtraTime }) {
   const [students, setStudents] = useState<Accommodation[] | null>(null);
 
   useEffect(() => {
-    if (!open || students) return;
-    void apiClient.listAccommodations(courseId).then((res) => {
+    let cancelled = false;
+    void load().then((res) => {
+      if (cancelled) return;
       if (!res.success) toast.error(res.error?.message ?? 'Could not load students');
       setStudents(res?.data?.students ?? []);
     });
-  }, [open, students, courseId]);
+    return () => { cancelled = true; };
+  }, [load]);
 
-  const set = async (s: Accommodation, minutes: number) => {
-    if (!Number.isInteger(minutes) || minutes < 0 || minutes > 600 || minutes === s.extra_time_minutes) return;
-    const res = await apiClient.setExtraTime(courseId, s.student_id, minutes);
-    if (!res.success) return void toast.error(res.error?.message ?? 'Could not save');
+  const set = async (s: Accommodation, field: HTMLInputElement) => {
+    const minutes = Number(field.value);
+    if (minutes === s.extra_time_minutes && field.value !== '') return;
+    const valid = field.value !== '' && Number.isInteger(minutes) && minutes >= 0 && minutes <= 600;
+    if (!valid) toast.error('Enter whole minutes from 0 to 600.');
+    // What is on screen must be what is stored: put the old figure back.
+    if (!valid || !(await onSet(s, minutes))) return void (field.value = String(s.extra_time_minutes));
     setStudents((prev) => prev?.map((x) => (x.student_id === s.student_id ? { ...x, extra_time_minutes: minutes } : x)) ?? null);
-    toast.success(`${s.name ?? s.email}: ${minutes ? `+${minutes} min` : 'standard time'}`);
+  };
+
+  if (students === null) return <p className="mt-3 text-sm text-slate-500">Loading…</p>;
+  if (students.length === 0) return <p className="mt-3 text-sm text-slate-500">No enrolled students.</p>;
+  return (
+    <ul className="mt-3 max-h-72 divide-y divide-slate-100 overflow-y-auto dark:divide-white/5">
+      {students.map((s) => (
+        <li key={s.student_id} className="flex items-center justify-between gap-3 py-2 text-sm">
+          <span className="min-w-0 truncate">{s.name ?? s.email}</span>
+          <label className="flex items-center gap-1.5 text-slate-500">
+            +
+            <input
+              type="number" min={0} max={600} step={5} defaultValue={s.extra_time_minutes}
+              onBlur={(e) => void set(s, e.currentTarget)}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }}
+              aria-label={`Extra minutes for ${s.name ?? s.email}`}
+              className="w-20 rounded-lg border border-slate-300 px-2 py-1 text-slate-900 dark:border-white/15 dark:bg-slate-900 dark:text-white"
+            />
+            min
+          </label>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** A student's standing arrangement, so it need not be re-entered every time. */
+function AccommodationsPanel({ courseId }: { courseId: string }) {
+  const [open, setOpen] = useState(false);
+  const load = useCallback(() => apiClient.listAccommodations(courseId), [courseId]);
+
+  const set: SetExtraTime = async (s, minutes) => {
+    const res = await apiClient.setExtraTime(courseId, s.student_id, minutes);
+    if (!res.success) toast.error(res.error?.message ?? 'Could not save');
+    else toast.success(`${s.name ?? s.email}: usually ${minutes ? `+${minutes} min` : 'standard time'}`);
+    return res.success;
   };
 
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-white/5">
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex w-full items-center justify-between text-left">
         <span>
-          <span className="flex items-center gap-2 font-medium"><Users className="h-4 w-4" /> Extra time</span>
-          <span className="text-sm text-slate-500">Accessibility arrangements: these extra minutes are added to every timed assessment on this course.</span>
+          <span className="flex items-center gap-2 font-medium"><Users className="h-4 w-4" /> Usual extra time</span>
+          <span className="text-sm text-slate-500">Standing accessibility arrangements. They apply to every timed assessment, unless you set different minutes on the assessment itself.</span>
         </span>
         <span className="text-xs text-blue-600 dark:text-cyan-300">{open ? 'Hide' : 'Manage'}</span>
       </button>
-      {open && (
-        students === null ? <p className="mt-3 text-sm text-slate-500">Loading…</p> : students.length === 0 ? <p className="mt-3 text-sm text-slate-500">No enrolled students.</p> : (
-          <ul className="mt-3 divide-y divide-slate-100 dark:divide-white/5">
-            {students.map((s) => (
-              <li key={s.student_id} className="flex items-center justify-between gap-3 py-2 text-sm">
-                <span className="min-w-0 truncate">{s.name ?? s.email}</span>
-                <label className="flex items-center gap-1.5 text-slate-500">
-                  +
-                  <input
-                    type="number" min={0} max={600} step={5} defaultValue={s.extra_time_minutes}
-                    onBlur={(e) => void set(s, Number(e.target.value))}
-                    onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
-                    aria-label={`Extra minutes for ${s.name ?? s.email}`}
-                    className="w-20 rounded-lg border border-slate-300 px-2 py-1 text-slate-900 dark:border-white/15 dark:bg-slate-900 dark:text-white"
-                  />
-                  min
-                </label>
-              </li>
-            ))}
-          </ul>
-        )
-      )}
+      {open && <ExtraTimeList load={load} onSet={set} />}
     </section>
   );
 }

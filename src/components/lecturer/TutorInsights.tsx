@@ -15,7 +15,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import { Activity, Loader2, Radar } from 'lucide-react';
+import { Activity, Loader2, Mail, Radar } from 'lucide-react';
 import { apiClient } from '@/services/api';
 import {
   Dialog,
@@ -24,6 +24,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import type { EmailDraft } from './EmailStudentsDialog';
 import type {
   InterventionFocus,
   MisconceptionRadar,
@@ -224,10 +225,12 @@ export function StudentTimelineDialog({
   courseId,
   student,
   onClose,
+  onEmail,
 }: {
   courseId: string;
   student: StudentRef | null;
   onClose: () => void;
+  onEmail: (draft: EmailDraft) => void;
 }) {
   const [data, setData] = useState<StudentTimeline | null>(null);
   const [loading, setLoading] = useState(false);
@@ -249,6 +252,9 @@ export function StudentTimelineDialog({
 
   // Newest first: the lecturer opens this to see what is happening now.
   const entries = data ? [...data.timeline].reverse() : [];
+  // A week without a session, as in app/core/attention.py (IDLE_DAYS).
+  const last = data?.profile?.last_session_at;
+  const quiet = !!data?.profile && (!last || Date.now() - new Date(last).getTime() >= 7 * 86_400_000);
 
   return (
     <Dialog open={!!student} onOpenChange={(open) => !open && onClose()}>
@@ -257,6 +263,17 @@ export function StudentTimelineDialog({
           <DialogTitle>{student ? displayName(student) : ''}</DialogTitle>
           <DialogDescription>How this student got to where they are, newest first.</DialogDescription>
         </DialogHeader>
+        {student?.email && (
+          <button
+            type="button"
+            onClick={() => onEmail({ students: [student], quiet })}
+            disabled={loading}
+            data-testid="timeline-email"
+            className="flex w-fit items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-40"
+          >
+            <Mail className="h-4 w-4" /> Email student
+          </button>
+        )}
 
         {loading ? (
           <p className="flex items-center gap-2 text-sm text-slate-500">

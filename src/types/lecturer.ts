@@ -224,6 +224,7 @@ export interface CourseStudent {
   enrolled_at?: string;
   completed_at?: string | null;
   withdrawn_at?: string | null;
+  last_activity_at?: string | null;
   profile?: {
     id: string;
     email: string;
@@ -283,6 +284,8 @@ export interface CourseAnalytics {
     completed: number;
     withdrawn: number;
     ever_opened_a_session: number;
+    /** Distinct enrolled students with any activity in the last 7 days. */
+    studied_last_7_days?: number;
     enrolled_but_never_started: number;
     /** The same students, named. */
     never_started?: StudentRef[];

@@ -86,7 +86,6 @@ function formatWhen(iso?: string | null): string {
 export function AssessmentRunner() {
   const { courses, selectedCourseId, loadCourses } = useCourseStore();
   const [available, setAvailable] = useState<AvailableAssessment[]>([]);
-  const [extraTime, setExtraTime] = useState(0);
   const [loading, setLoading] = useState(true);
   const [intro, setIntro] = useState<AvailableAssessment | null>(null);
   const [paper, setPaper] = useState<TakeAssessmentResponse | null>(null);
@@ -114,7 +113,6 @@ export function AssessmentRunner() {
     setLoading(true);
     const res = await apiClient.listAvailableAssessments(selectedCourseId);
     setAvailable(res?.data?.assessments ?? []);
-    setExtraTime(res?.data?.extra_time_minutes ?? 0);
     setLoading(false);
   }, [selectedCourseId]);
 
@@ -205,7 +203,7 @@ export function AssessmentRunner() {
   if (intro) {
     return shell(
       intro.title,
-      <StartScreen exam={intro} extraTime={extraTime} prefs={prefs} onPrefs={updatePrefs} onStart={() => {
+      <StartScreen exam={intro} prefs={prefs} onPrefs={updatePrefs} onStart={() => {
         void document.documentElement.requestFullscreen?.().catch(() => {});
         void begin(intro);
       }} onBack={() => setIntro(null)} />,
@@ -272,15 +270,16 @@ export function AssessmentRunner() {
 // ── Start screen ────────────────────────────────────────────────────────────
 
 function StartScreen({
-  exam, extraTime, prefs, onPrefs, onStart, onBack,
+  exam, prefs, onPrefs, onStart, onBack,
 }: {
   exam: AvailableAssessment;
-  extraTime: number;
   prefs: Prefs;
   onPrefs: (p: Partial<Prefs>) => void;
   onStart: () => void;
   onBack: () => void;
 }) {
+  // From this assessment's own times: the allowance can differ between them.
+  const extraTime = exam.time_limit_minutes ? (exam.your_time_minutes ?? 0) - exam.time_limit_minutes : 0;
   return (
     <div className="space-y-5">
       <dl className="grid gap-3 sm:grid-cols-3">

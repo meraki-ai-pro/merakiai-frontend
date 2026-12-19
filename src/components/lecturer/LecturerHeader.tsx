@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ArrowLeftRight, BookOpen, Mic, UserRound } from 'lucide-react';
+import { ArrowLeftRight, BookOpen, UserRound } from 'lucide-react';
 import { MerakiLogo } from '@/components/common/MerakiLogo';
 import { FeedbackButton } from '@/components/feedback/FeedbackDialog';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
@@ -11,7 +11,6 @@ import { cn } from '@/lib/utils';
 
 const NAV = [
   { href: '/lecturer', label: 'Your courses', icon: BookOpen },
-  { href: '/lecturer/voice', label: 'Your voice', icon: Mic },
   { href: '/lecturer/account', label: 'Account', icon: UserRound },
 ] as const;
 

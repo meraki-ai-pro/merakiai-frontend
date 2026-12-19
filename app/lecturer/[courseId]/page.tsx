@@ -26,6 +26,7 @@ import { VideosTab } from '@/components/lecturer/VideosTab';
 import { AssessmentsTab } from '@/components/lecturer/AssessmentsTab';
 import { CourseOverview } from '@/components/lecturer/CourseOverview';
 import { DataCenterTab } from '@/components/lecturer/DataCenterTab';
+import { VoiceStudio } from '@/components/lecturer/VoiceStudio';
 import type { LecturerCourse, LecturerVoice } from '@/types/lecturer';
 
 const TABS = [
@@ -119,7 +120,12 @@ export default function CourseWorkspace() {
       </div>
 
       {tab === 'Overview' && (
-        <CourseOverview courseId={courseId} onOpenExams={() => setTab('Assessments')} />
+        <CourseOverview
+          courseId={courseId}
+          courseName={course?.name ?? 'this course'}
+          onOpenExams={() => setTab('Assessments')}
+          onOpenData={() => setTab('Data Center')}
+        />
       )}
       {tab === 'Knowledge' && <KnowledgeTab courseId={courseId} />}
       {tab === 'Students' && <StudentsTab courseId={courseId} />}
@@ -162,7 +168,9 @@ function SettingsTab({
   const [voiceId, setVoiceId] = useState<string | null>(course.lecturer_voice_id ?? null);
   const [savingVoice, setSavingVoice] = useState(false);
 
-  useEffect(() => {
+  // Runs whenever the voice section below loads its list, so a voice just
+  // recorded there can be chosen here at once.
+  const loadVoices = useCallback(() => {
     void apiClient.listLecturerVoices().then((res) => {
       setVoices((res?.data?.voices ?? []).filter((v) => v.status === 'ready'));
     });
@@ -201,7 +209,8 @@ function SettingsTab({
   }, [course.id, name, subject, assessment, onSaved]);
 
   return (
-    <div className="max-w-xl space-y-5 rounded-xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-white/5">
+    <div className="max-w-3xl space-y-6">
+    <div className="space-y-5 rounded-xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-white/5">
       <label className="block text-sm">
         <span className="text-slate-600 dark:text-slate-300">Course name</span>
         <input
@@ -254,23 +263,7 @@ function SettingsTab({
         </select>
         <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
           Used for this course&rsquo;s concept videos and its Learn-mode lesson board.{' '}
-          {voices.length === 0 ? (
-            <>
-              You have not recorded a voice yet —{' '}
-              <Link href="/lecturer/voice" className="text-blue-600 hover:underline dark:text-cyan-300">
-                record one
-              </Link>
-              .
-            </>
-          ) : (
-            <>
-              Manage your voices on the{' '}
-              <Link href="/lecturer/voice" className="text-blue-600 hover:underline dark:text-cyan-300">
-                voice page
-              </Link>
-              .
-            </>
-          )}
+          {voices.length === 0 ? 'Record your own voice below to choose it here.' : 'Record and manage your voices below.'}
         </span>
       </label>
 
@@ -298,6 +291,16 @@ function SettingsTab({
       >
         {busy ? 'Saving…' : 'Save changes'}
       </button>
+    </div>
+
+    <section aria-labelledby="your-voice">
+      <h2 id="your-voice" className="text-lg font-semibold text-slate-900 dark:text-white">Your voice</h2>
+      <p className="mb-4 mt-1 text-sm text-slate-500 dark:text-slate-400">
+        Record once and use it on any of your courses. Students hear you narrating concept videos
+        and the lesson board.
+      </p>
+      <VoiceStudio onChanged={loadVoices} />
+    </section>
     </div>
   );
 }

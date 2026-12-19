@@ -187,7 +187,7 @@ test('lecturer: onboarding, course, materials, videos, assessments, students', a
   // ── 9. Concept video ──────────────────────────────────────────────────────
   await page.getByRole('tab', { name: 'Concept Animations' }).click();
   await caption(page, 'Concept Animations tab: generate an animated explanation of a concept.');
-  await page.getByRole('button', { name: /new video/i }).click();
+  await page.getByRole('button', { name: /new concept animation/i }).click();
 
   await page.getByTestId('render-concept-key').fill('chain-rule');
   await page.getByTestId('render-script').fill(

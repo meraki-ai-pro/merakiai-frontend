@@ -15,6 +15,8 @@ import {
   CartesianGrid,
   Cell,
   LabelList,
+  Pie,
+  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -131,6 +133,51 @@ export function CategoryBars({
           </Bar>
         </BarChart>
       </ResponsiveContainer>
+    </div>
+  );
+}
+
+// Validated together for colour-blind readers, per theme. Every slice is also
+// named and counted in the list beside the chart, so colour never stands alone.
+const SLICES = { light: ['#2a78d6', '#eda100', '#1baf7a'], dark: ['#338ced', '#d28e05', '#00a888'] };
+
+/** Shares of a whole. A slice keeps its colour whatever the numbers do. */
+export function CategoryPie({ data, valueLabel, ariaLabel }: {
+  data: { name: string; value: number }[];
+  valueLabel: string;
+  ariaLabel: string;
+}) {
+  const c = useChartColors();
+  const dark = useTheme().resolvedTheme === 'dark';
+  const colors = SLICES[dark ? 'dark' : 'light'];
+  const total = data.reduce((sum, d) => sum + d.value, 0);
+  const share = (v: number) => (v > 0 && v / total < 0.005 ? '<1%' : `${Math.round((v / total) * 100)}%`);
+  if (total === 0) return <p className="py-8 text-center text-sm text-slate-500">None yet.</p>;
+  return (
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+      <div className="h-44 w-44 flex-shrink-0" role="img" aria-label={ariaLabel}>
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart>
+            <Pie isAnimationActive={false} data={data} dataKey="value" nameKey="name" outerRadius="100%" startAngle={90} endAngle={-270} stroke={dark ? '#0f172a' : '#ffffff'} strokeWidth={2}>
+              {data.map((d, i) => <Cell key={d.name} fill={colors[i % colors.length]} />)}
+            </Pie>
+            <Tooltip contentStyle={c.tooltip} itemStyle={{ color: c.tooltip.color }} formatter={(v: number, name) => [`${v.toLocaleString()} (${share(v)})`, name]} />
+          </PieChart>
+        </ResponsiveContainer>
+      </div>
+      <ul className="min-w-[11rem] flex-1 space-y-2 text-sm">
+        {data.map((d, i) => (
+          <li key={d.name} className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
+            <span className="h-2.5 w-2.5 flex-shrink-0 rounded-sm" style={{ backgroundColor: colors[i % colors.length] }} />
+            <span className="min-w-0 flex-1 truncate">{d.name}</span>
+            <span className="font-medium tabular-nums text-slate-900 dark:text-white">{d.value.toLocaleString()}</span>
+            <span className="w-10 text-right tabular-nums text-slate-500 dark:text-slate-400">{share(d.value)}</span>
+          </li>
+        ))}
+        <li className="border-t border-slate-200 pt-2 text-xs text-slate-500 dark:border-white/10 dark:text-slate-400">
+          {total.toLocaleString()} {valueLabel}
+        </li>
+      </ul>
     </div>
   );
 }

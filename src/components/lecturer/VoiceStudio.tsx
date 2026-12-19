@@ -5,8 +5,7 @@
  *
  * A voice belongs to the LECTURER, not to one course: someone teaching four
  * courses records once and attaches the same voice to all four. Which course
- * uses which voice is chosen on the course's own Settings tab, so this screen
- * is only about the recording itself.
+ * uses which voice is chosen just above this, on the course's Settings tab.
  *
  * Two things the interface has to get right, because both are failure modes
  * that would otherwise be discovered by a cohort rather than by the lecturer:
@@ -58,7 +57,7 @@ clear yet, do not worry — we will come back to it with a worked example.
 Remember: understanding why a method works is worth far more than remembering that \
 it does.`;
 
-export function VoiceStudio() {
+export function VoiceStudio({ onChanged }: { onChanged?: () => void }) {
   const [voices, setVoices] = useState<LecturerVoice[]>([]);
   const [loading, setLoading] = useState(true);
   const [available, setAvailable] = useState(true);
@@ -68,7 +67,8 @@ export function VoiceStudio() {
     setVoices(res?.data?.voices ?? []);
     setAvailable(res?.data?.available !== false);
     setLoading(false);
-  }, []);
+    onChanged?.();
+  }, [onChanged]);
 
   useEffect(() => {
     void load();

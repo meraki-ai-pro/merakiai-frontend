@@ -27,7 +27,6 @@
  */
 
 import { useEffect, useState } from 'react';
-import toast from 'react-hot-toast';
 import {
   Activity,
   AlertTriangle,
@@ -36,22 +35,18 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Clock,
-  Download,
   FileText,
   GraduationCap,
   Loader2,
-  UserCheck,
+  Mail,
   Users,
   Video,
 } from 'lucide-react';
 import { apiClient } from '@/services/api';
-import { ActivityChart, CategoryBars, TopicMasteryChart } from './AnalyticsCharts';
+import { ActivityChart, CategoryBars, CategoryPie, TopicMasteryChart } from './AnalyticsCharts';
+import { EmailStudentsDialog, type EmailDraft } from './EmailStudentsDialog';
 import { InterventionStudio } from './InterventionStudio';
-import {
-  MisconceptionRadarPanel,
-  StudentTimelineDialog,
-  TutorActivityPanel,
-} from './TutorInsights';
+import { MisconceptionRadarPanel, StudentTimelineDialog } from './TutorInsights';
 import { MODE_LABELS } from '@/lib/constants';
 import type {
   AttentionKind,
@@ -84,12 +79,23 @@ const BAND_STYLES: Record<MasteryBand, { label: string; dot: string; text: strin
 
 const CARD = 'rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-white/[0.04]';
 
-export function CourseOverview({ courseId, onOpenExams }: { courseId: string; onOpenExams?: () => void }) {
+export function CourseOverview({
+  courseId,
+  courseName,
+  onOpenExams,
+  onOpenData,
+}: {
+  courseId: string;
+  courseName: string;
+  onOpenExams?: () => void;
+  onOpenData?: () => void;
+}) {
   const [data, setData] = useState<CourseAnalytics | null>(null);
   const [mastery, setMastery] = useState<CourseMastery | null>(null);
   const [exams, setExams] = useState<ExamSummary[] | null>(null);
   const [attention, setAttention] = useState<AttentionStudent[] | null>(null);
   const [timelineFor, setTimelineFor] = useState<StudentRef | null>(null);
+  const [emailing, setEmailing] = useState<EmailDraft | null>(null);
   const [studioFocus, setStudioFocus] = useState<InterventionFocus | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -131,7 +137,7 @@ export function CourseOverview({ courseId, onOpenExams }: { courseId: string; on
     <div className="space-y-6">
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Kpi icon={Users} label="Active students" value={data.students.active} />
-        <Kpi icon={UserCheck} label="Completed" value={data.students.completed} />
+        <Kpi icon={Activity} label="Studied in the last 7 days" value={data.students.studied_last_7_days ?? '—'} />
         <Kpi icon={FileText} label="Published files" value={data.knowledge.published} />
         <Kpi
           icon={Video}
@@ -174,21 +180,29 @@ export function CourseOverview({ courseId, onOpenExams }: { courseId: string; on
         </Panel>
       )}
 
-      <ExamsPanel courseId={courseId} exams={exams} onOpenExams={onOpenExams} />
+      <ExamsPanel exams={exams} onOpenExams={onOpenExams} onOpenData={onOpenData} />
 
       {attention !== null && (
-        <AttentionPanel students={attention} onOpenStudent={setTimelineFor} onAct={setStudioFocus} />
+        <AttentionPanel students={attention} onOpenStudent={setTimelineFor} onAct={setStudioFocus} onEmail={setEmailing} />
       )}
 
       <div className={`${CARD} empty:hidden`}>
         <MisconceptionRadarPanel courseId={courseId} onOpenStudent={setTimelineFor} onAct={setStudioFocus} />
       </div>
 
-      <div className={`${CARD} empty:hidden`}>
-        <TutorActivityPanel courseId={courseId} onOpenStudent={setTimelineFor} />
-      </div>
+      {/* TutorActivityPanel (TutorInsights) is hidden at the client's request
+          while they decide whether to keep it. */}
 
-      <StudentTimelineDialog courseId={courseId} student={timelineFor} onClose={() => setTimelineFor(null)} />
+      <StudentTimelineDialog
+        courseId={courseId}
+        student={timelineFor}
+        onClose={() => setTimelineFor(null)}
+        onEmail={(draft) => {
+          setTimelineFor(null);
+          setEmailing(draft);
+        }}
+      />
+      <EmailStudentsDialog draft={emailing} courseName={courseName} onClose={() => setEmailing(null)} />
 
       <InterventionStudio
         courseId={courseId}
@@ -200,22 +214,22 @@ export function CourseOverview({ courseId, onOpenExams }: { courseId: string; on
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="space-y-6">
           <Panel icon={BarChart3} title="Sessions by mode">
-            <CategoryBars
+            <CategoryPie
               ariaLabel="Sessions by mode"
-              valueLabel="Sessions"
+              valueLabel="sessions"
               data={[
                 { name: MODE_LABELS.learn, value: data.sessions.by_mode.learn },
-                { name: MODE_LABELS.review, value: data.sessions.by_mode.review },
-                { name: MODE_LABELS.application, value: data.sessions.by_mode.application },
+                // Guided scenarios are a format inside Review, so they count as Review.
+                { name: MODE_LABELS.review, value: data.sessions.by_mode.review + data.sessions.by_mode.application },
               ]}
             />
           </Panel>
           {/* Per answer, not per session: a Learn session can switch between
               text and video at any turn. */}
           <Panel icon={BarChart3} title="Sessions by format">
-            <CategoryBars
+            <CategoryPie
               ariaLabel="Tutor answers by format"
-              valueLabel="Answers"
+              valueLabel="answers"
               data={[
                 { name: 'Text', value: data.sessions.by_format?.text ?? 0 },
                 { name: 'Video', value: data.sessions.by_format?.video ?? 0 },
@@ -296,7 +310,6 @@ function EngagementPanel({ data }: { data: CourseAnalytics }) {
         <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Stat label="Questions answered" value={e.turns ?? 0} />
-            <Stat label="Sources opened" value={e.sources_opened ?? 0} />
             <Stat label="Citations clicked" value={e.citations_clicked ?? 0} />
             <Stat label="Videos watched through" value={e.videos_completed ?? 0} />
             <Stat label="Narration played" value={e.narration_played ?? 0} />
@@ -531,6 +544,9 @@ function TopicList({
   );
 }
 
+const EMAIL_BUTTON =
+  'flex flex-shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/10';
+
 const ATTENTION_LABELS: Record<AttentionKind, { label: string; tone: string }> = {
   declining: { label: 'Declining', tone: 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300' },
   dependency: { label: 'Relies on solutions', tone: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300' },
@@ -546,13 +562,27 @@ function AttentionPanel({
   students,
   onOpenStudent,
   onAct,
+  onEmail,
 }: {
   students: AttentionStudent[];
   onOpenStudent: (s: StudentRef) => void;
   onAct: (focus: InterventionFocus) => void;
+  onEmail: (draft: EmailDraft) => void;
 }) {
+  const isQuiet = (s: AttentionStudent) => !!s.email && s.flags.some((f) => f.kind === 'disengaged');
+  const quiet = students.filter(isQuiet);
   return (
-    <Panel icon={BellRing} title="Students needing your attention">
+    <Panel
+      icon={BellRing}
+      title="Students needing your attention"
+      action={
+        quiet.length > 1 && (
+          <button type="button" onClick={() => onEmail({ students: quiet, quiet: true })} data-testid="email-all-quiet" className={EMAIL_BUTTON}>
+            <Mail className="h-3.5 w-3.5" /> Email all {quiet.length} who have gone quiet
+          </button>
+        )
+      }
+    >
       {students.length === 0 ? (
         <p className="rounded-lg border border-dashed border-slate-300 p-4 text-sm text-slate-500 dark:border-white/15">
           Nobody right now. Students are listed here when their mastery is falling, they lean on
@@ -562,14 +592,27 @@ function AttentionPanel({
         <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white dark:divide-white/10 dark:border-white/10 dark:bg-white/5" data-testid="attention-list">
           {students.map((s) => (
             <li key={s.student_id} className="p-4">
-              <button
-                type="button"
-                onClick={() => onOpenStudent(s)}
-                className="font-medium text-slate-900 underline-offset-2 hover:underline dark:text-white"
-                title="Open timeline"
-              >
-                {s.name ?? s.email ?? 'Unnamed student'}
-              </button>
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => onOpenStudent(s)}
+                  className="font-medium text-slate-900 underline-offset-2 hover:underline dark:text-white"
+                  title="Open timeline"
+                >
+                  {s.name ?? s.email ?? 'Unnamed student'}
+                </button>
+                {isQuiet(s) && (
+                  <button
+                    type="button"
+                    onClick={() => onEmail({ students: [s], quiet: true })}
+                    aria-label={`Email ${s.name ?? s.email}`}
+                    data-testid="email-student"
+                    className={EMAIL_BUTTON}
+                  >
+                    <Mail className="h-3.5 w-3.5" /> Email
+                  </button>
+                )}
+              </div>
               <ul className="mt-2 space-y-1.5">
                 {s.flags.map((f, i) => (
                   <li key={i} className="flex flex-wrap items-start gap-2 text-sm text-slate-600 dark:text-slate-300">
@@ -627,47 +670,22 @@ function Panel({
 const KIND_LABELS: Record<string, string> = { quiz: 'Quiz', test: 'Test', midsem: 'Mid-semester', final: 'Final' };
 const pct = (v?: number) => (v === undefined ? '—' : `${v}%`);
 
-/** Every exam's cohort results, a mean-score chart, and the Excel download. */
+/** Every exam's cohort results and a mean-score chart. The Excel file is in the Data Center. */
 function ExamsPanel({
-  courseId,
   exams,
   onOpenExams,
+  onOpenData,
 }: {
-  courseId: string;
   exams: ExamSummary[] | null;
   onOpenExams?: () => void;
+  onOpenData?: () => void;
 }) {
-  const [downloading, setDownloading] = useState(false);
   const sat = (exams ?? []).filter((e) => e.responses > 0);
   const [selected, setSelected] = useState<string | null>(null);
   const focus = sat.find((e) => e.id === selected) ?? sat[sat.length - 1];
 
-  const download = async () => {
-    setDownloading(true);
-    const ok = await apiClient.downloadExamResults(courseId);
-    setDownloading(false);
-    if (!ok) toast.error('Could not download the results');
-  };
-
   return (
-    <Panel
-      icon={ClipboardCheck}
-      title="Assessments"
-      action={
-        (exams?.length ?? 0) > 0 && (
-          <button
-            type="button"
-            onClick={download}
-            disabled={downloading}
-            data-testid="download-exam-results"
-            className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/10"
-          >
-            {downloading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
-            Download Excel
-          </button>
-        )
-      }
-    >
+    <Panel icon={ClipboardCheck} title="Assessments">
       {!exams || exams.length === 0 ? (
         <NotMeasured reason="no assessments have been set on this course yet." />
       ) : (
@@ -759,16 +777,16 @@ function ExamsPanel({
                 ))}
               </tbody>
             </table>
-            <p className="mt-2 text-xs text-slate-400">
-              Pass mark 50%. The Excel file has a summary sheet and one sheet per assessment with every
-              student&rsquo;s mark on every question.
+            <p className="mt-2 flex flex-wrap gap-x-4 text-xs">
               {onOpenExams && (
-                <>
-                  {' '}
-                  <button type="button" onClick={onOpenExams} className="font-medium text-blue-600 hover:underline dark:text-cyan-300">
-                    Open Assessments
-                  </button>
-                </>
+                <button type="button" onClick={onOpenExams} className="font-medium text-blue-600 hover:underline dark:text-cyan-300">
+                  Open Assessments
+                </button>
+              )}
+              {onOpenData && (
+                <button type="button" onClick={onOpenData} className="font-medium text-blue-600 hover:underline dark:text-cyan-300">
+                  Download marks in the Data Center
+                </button>
               )}
             </p>
           </div>
@@ -822,7 +840,8 @@ function Kpi({
 }: {
   icon: React.ElementType;
   label: string;
-  value: number;
+  /** '—' when the figure is not available, never 0. */
+  value: number | string;
   highlight?: boolean;
 }) {
   return (

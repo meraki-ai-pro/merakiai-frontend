@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Students tab: invite codes, class list, enrolment status.
+ * Students tab: the class list first, then the ways to add people to it.
  *
  * Completion and departure are deliberately different actions here, because
  * they are different states: a completed student keeps access to the material,
@@ -11,13 +11,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import {
+  ArrowDown,
+  ArrowUp,
   Check,
   Copy,
   Loader2,
   MailQuestion,
   Plus,
+  Search,
   Ticket,
   Upload,
+  Users,
   X,
 } from 'lucide-react';
 import { apiClient } from '@/services/api';
@@ -36,10 +40,22 @@ const STATUS_STYLES: Record<EnrolmentStatus, string> = {
   archived: 'text-slate-400',
 };
 
+const STATUS_LABELS: Record<EnrolmentStatus, string> = {
+  active: 'Active',
+  completed: 'Completed',
+  withdrawn: 'Withdrawn',
+  archived: 'Archived',
+};
+const STATUSES = Object.keys(STATUS_LABELS) as EnrolmentStatus[];
+
+const nameOf = (s: CourseStudent) =>
+  [s.profile?.first_name, s.profile?.last_name].filter(Boolean).join(' ') || s.profile?.email || 'Unnamed student';
+
 export function StudentsTab({ courseId }: { courseId: string }) {
   const [codes, setCodes] = useState<InviteCode[]>([]);
   const [students, setStudents] = useState<CourseStudent[]>([]);
   const [invitations, setInvitations] = useState<EnrolmentInvitation[]>([]);
+  const [loading, setLoading] = useState(true);
   const [email, setEmail] = useState('');
   const [copied, setCopied] = useState<string | null>(null);
 
@@ -55,6 +71,7 @@ export function StudentsTab({ courseId }: { courseId: string }) {
     setCodes(c?.data?.invite_codes ?? []);
     setStudents(s?.data?.students ?? []);
     setInvitations((i?.data?.invitations ?? []).filter((x) => x.status === 'pending'));
+    setLoading(false);
   }, [courseId]);
 
   useEffect(() => {
@@ -103,11 +120,14 @@ export function StudentsTab({ courseId }: { courseId: string }) {
       toast.error('Could not change status');
       return;
     }
+    toast.success(`${nameOf(student)} is now ${STATUS_LABELS[status].toLowerCase()}`);
     void load();
   };
 
   return (
     <div className="space-y-6">
+      <ClassList students={students} loading={loading} onStatus={setStatus} />
+
       <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-white/5">
         <div className="flex items-center justify-between">
           <h2 className="flex items-center gap-2 font-medium text-slate-900 dark:text-white">
@@ -191,58 +211,162 @@ export function StudentsTab({ courseId }: { courseId: string }) {
           </button>
         </div>
       </section>
-
-      <section>
-        <h2 className="mb-3 font-medium text-slate-900 dark:text-white">
-          Class list ({students.length})
-        </h2>
-        {students.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-white/15">
-            Nobody has joined yet. Share an invite code.
-          </p>
-        ) : (
-          <ul className="space-y-2">
-            {students.map((s) => (
-              <li
-                key={s.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-3 dark:border-white/10 dark:bg-white/5"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-slate-900 dark:text-white">
-                    {s.profile?.first_name || s.profile?.last_name
-                      ? `${s.profile?.first_name ?? ''} ${s.profile?.last_name ?? ''}`.trim()
-                      : (s.profile?.email ?? s.student_id)}
-                  </p>
-                  <p className="truncate text-xs text-slate-500">{s.profile?.email}</p>
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <span className={`text-xs font-medium ${STATUS_STYLES[s.status]}`}>
-                    {s.status}
-                  </span>
-                  <select
-                    value={s.status}
-                    onChange={(e) => void setStatus(s, e.target.value as EnrolmentStatus)}
-                    className="rounded-lg border border-slate-300 px-2 py-1 text-xs dark:border-white/15 dark:bg-slate-900"
-                  >
-                    <option value="active">Active</option>
-                    <option value="completed">Completed</option>
-                    <option value="withdrawn">Withdrawn</option>
-                    <option value="archived">Archived</option>
-                  </select>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-        {/* Stated explicitly because the two are easy to confuse and have very
-            different consequences for the student. */}
-        <p className="mt-3 text-xs text-slate-400">
-          Completed students keep access to the material. Withdrawn students lose it on their next
-          question.
-        </p>
-      </section>
     </div>
+  );
+}
+
+type SortKey = 'name' | 'joined' | 'active';
+
+const daysSince = (iso: string) => Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
+
+function lastActive(iso?: string | null): { text: string; quiet: boolean } {
+  if (!iso) return { text: 'Not started', quiet: true };
+  const days = daysSince(iso);
+  // Seven days is when the Overview starts calling a student quiet.
+  return { text: days < 1 ? 'Today' : days === 1 ? 'Yesterday' : `${days} days ago`, quiet: days >= 7 };
+}
+
+/** The register: find a student, see who is active, change a status. */
+function ClassList({ students, loading, onStatus }: {
+  students: CourseStudent[];
+  loading: boolean;
+  onStatus: (s: CourseStudent, status: EnrolmentStatus) => Promise<void>;
+}) {
+  const [query, setQuery] = useState('');
+  const [status, setStatus] = useState<EnrolmentStatus | 'all'>('active');
+  const [sort, setSort] = useState<{ key: SortKey; down: boolean }>({ key: 'name', down: false });
+
+  const count = (st: EnrolmentStatus) => students.filter((s) => s.status === st).length;
+  const q = query.trim().toLowerCase();
+  const value = (s: CourseStudent) =>
+    sort.key === 'name' ? nameOf(s).toLowerCase() : ((sort.key === 'joined' ? s.enrolled_at : s.last_activity_at) ?? '');
+  const shown = students
+    // A search looks through everyone: the student may have been withdrawn.
+    .filter((s) => (q ? `${nameOf(s)} ${s.profile?.email ?? ''}`.toLowerCase().includes(q) : status === 'all' || s.status === status))
+    .sort((a, b) => value(a).localeCompare(value(b)) * (sort.down ? -1 : 1));
+
+  const heading = (key: SortKey, label: string) => (
+    <th className="py-2 pr-4 font-medium" aria-sort={sort.key === key ? (sort.down ? 'descending' : 'ascending') : undefined}>
+      <button
+        type="button"
+        // Dates open newest first, names A to Z.
+        onClick={() => setSort({ key, down: sort.key === key ? !sort.down : key !== 'name' })}
+        className="inline-flex items-center gap-1 uppercase tracking-wider hover:text-slate-900 dark:hover:text-white"
+      >
+        {label}
+        {sort.key === key && (sort.down ? <ArrowDown className="h-3 w-3" /> : <ArrowUp className="h-3 w-3" />)}
+      </button>
+    </th>
+  );
+
+  return (
+    <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-white/5" data-testid="class-list">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="flex items-center gap-2 font-medium text-slate-900 dark:text-white">
+          <Users className="h-4 w-4" /> Class list ({students.length})
+        </h2>
+        <label className="relative w-full sm:w-72">
+          <span className="sr-only">Find a student</span>
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Find by name or email"
+            data-testid="student-search"
+            className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm dark:border-white/15 dark:bg-slate-900"
+          />
+        </label>
+      </div>
+
+      {loading ? (
+        <p className="mt-4 text-sm text-slate-500">Loading…</p>
+      ) : students.length === 0 ? (
+        <p className="mt-4 rounded-lg border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-white/15">
+          Nobody has joined yet. Share an invite code.
+        </p>
+      ) : (
+        <>
+          <div className="mt-4 flex flex-wrap gap-1.5" role="group" aria-label="Show students who are">
+            {([...STATUSES, 'all'] as const).map((st) => (
+              <button
+                key={st}
+                type="button"
+                aria-pressed={!q && status === st}
+                onClick={() => { setStatus(st); setQuery(''); }}
+                className={
+                  !q && status === st
+                    ? 'rounded-full bg-blue-600 px-3 py-1 text-xs font-medium text-white'
+                    : 'rounded-full border border-slate-200 px-3 py-1 text-xs text-slate-600 hover:border-blue-300 hover:text-blue-700 dark:border-white/15 dark:text-slate-300'
+                }
+              >
+                {st === 'all' ? `All ${students.length}` : `${STATUS_LABELS[st]} ${count(st)}`}
+              </button>
+            ))}
+          </div>
+
+          {shown.length === 0 ? (
+            <p className="mt-4 text-sm text-slate-500">
+              {q ? `No student matches “${query.trim()}”.` : 'No students with this status.'}
+            </p>
+          ) : (
+            <div className="mt-3 max-h-[36rem] overflow-auto">
+              <table className="w-full min-w-[40rem] text-sm">
+                <thead className="sticky top-0 z-10 bg-white text-left text-xs text-slate-500 dark:bg-slate-900">
+                  <tr className="border-b border-slate-200 dark:border-white/10">
+                    <th className="w-10 py-2 pr-2 font-medium">No.</th>
+                    {heading('name', 'Student')}
+                    {heading('joined', 'Joined')}
+                    {heading('active', 'Last active')}
+                    <th className="py-2 font-medium uppercase tracking-wider">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((s, i) => {
+                    const seen = lastActive(s.last_activity_at);
+                    return (
+                      <tr key={s.id} className="border-b border-slate-100 dark:border-white/5">
+                        <td className="py-2 pr-2 tabular-nums text-slate-400">{i + 1}</td>
+                        <td className="py-2 pr-4">
+                          <p className="font-medium text-slate-900 dark:text-white">{nameOf(s)}</p>
+                          {s.profile?.email && (
+                            <a href={`mailto:${encodeURIComponent(s.profile.email).replace("%40", "@")}`} className="text-xs text-slate-500 hover:text-blue-700 hover:underline dark:hover:text-cyan-300">
+                              {s.profile.email}
+                            </a>
+                          )}
+                        </td>
+                        <td className="whitespace-nowrap py-2 pr-4 text-slate-600 dark:text-slate-300">
+                          {s.enrolled_at ? new Date(s.enrolled_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}
+                        </td>
+                        <td className={`whitespace-nowrap py-2 pr-4 ${seen.quiet && s.status === 'active' ? 'text-amber-700 dark:text-amber-300' : 'text-slate-600 dark:text-slate-300'}`}>
+                          {seen.text}
+                        </td>
+                        <td className="py-2">
+                          <select
+                            value={s.status}
+                            onChange={(e) => void onStatus(s, e.target.value as EnrolmentStatus)}
+                            aria-label={`Status of ${nameOf(s)}`}
+                            className={`rounded-lg border border-slate-300 px-2 py-1 text-xs font-medium dark:border-white/15 dark:bg-slate-900 ${STATUS_STYLES[s.status]}`}
+                          >
+                            {STATUSES.map((st) => <option key={st} value={st}>{STATUS_LABELS[st]}</option>)}
+                          </select>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {/* Stated explicitly because the two are easy to confuse and have very
+              different consequences for the student. */}
+          <p className="mt-3 text-xs text-slate-400">
+            Completed students keep access to the material. Withdrawn students lose it on their next
+            question.
+          </p>
+        </>
+      )}
+    </section>
   );
 }
 
